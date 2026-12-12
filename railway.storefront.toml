@@ -1,0 +1,13 @@
+# Next.js storefront. Public domain. Point NEXT_PUBLIC_MEDUSA_BACKEND_URL
+# at the medusa-server Railway domain and set NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY
+# and NEXT_PUBLIC_STRIPE_KEY.
+
+[build]
+builder = "NIXPACKS"
+buildCommand = "pnpm --filter @dtc/storefront build"
+
+[deploy]
+startCommand = "pnpm --filter @dtc/storefront start"
+healthcheckPath = "/nl"
+healthcheckTimeout = 300
+restartPolicyType = "ON_FAILURE"

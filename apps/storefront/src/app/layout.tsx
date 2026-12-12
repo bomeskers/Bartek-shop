@@ -1,0 +1,74 @@
+import { getBaseURL } from "@lib/util/env"
+import { Metadata } from "next"
+import localFont from "next/font/local"
+import "styles/globals.css"
+
+const franklin = localFont({
+  src: "../fonts/itc-franklin-gothic-std.otf",
+  variable: "--font-franklin",
+  display: "swap",
+})
+
+const obviously = localFont({
+  src: [
+    {
+      path: "../fonts/obviously-regular.otf",
+      weight: "400",
+      style: "normal",
+    },
+    {
+      path: "../fonts/obviously-semibold.otf",
+      weight: "500",
+      style: "normal",
+    },
+    {
+      path: "../fonts/obviously-semibold.otf",
+      weight: "600",
+      style: "normal",
+    },
+    {
+      path: "../fonts/obviously-bold.otf",
+      weight: "700",
+      style: "normal",
+    },
+    {
+      path: "../fonts/obviously-bold.otf",
+      weight: "800",
+      style: "normal",
+    },
+    {
+      path: "../fonts/obviously-condensed-bold-italic.otf",
+      weight: "700",
+      style: "italic",
+    },
+  ],
+  variable: "--font-obviously",
+  display: "swap",
+})
+
+export const metadata: Metadata = {
+  metadataBase: new URL(getBaseURL()),
+  title: {
+    default: "BARTEK | Fuzzrock from Amsterdam",
+    template: "%s",
+  },
+  description:
+    "Website for Amsterdam garage/noise rock trio BARTEK. Music, shows, videos and merch.",
+}
+
+export default function RootLayout(props: { children: React.ReactNode }) {
+  return (
+    <html
+      lang="en"
+      data-mode="dark"
+      className={`${franklin.variable} ${obviously.variable} dark`}
+    >
+      <head>
+        <link rel="ucp" href="/.well-known/ucp" />
+      </head>
+      <body className="bg-black font-sans text-[#f4f1ea]">
+        <main className="relative">{props.children}</main>
+      </body>
+    </html>
+  )
+}

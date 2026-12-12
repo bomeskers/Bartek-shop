@@ -1,0 +1,14 @@
+# Medusa API and admin. Set the Railway service config file to this path.
+# Root directory of the service is the repository root.
+# Run migrations only on this service, not on the worker.
+# The catalog import is one-time and is not part of startup.
+
+[build]
+builder = "NIXPACKS"
+buildCommand = "pnpm --filter @dtc/backend build"
+
+[deploy]
+startCommand = "pnpm --filter @dtc/backend exec medusa db:migrate && pnpm --filter @dtc/backend start"
+healthcheckPath = "/health"
+healthcheckTimeout = 300
+restartPolicyType = "ON_FAILURE"
