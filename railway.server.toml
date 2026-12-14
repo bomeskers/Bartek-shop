@@ -8,7 +8,7 @@ builder = "NIXPACKS"
 buildCommand = "pnpm --filter @dtc/backend build"
 
 [deploy]
-startCommand = "pnpm --filter @dtc/backend exec medusa db:migrate && pnpm --filter @dtc/backend start"
+startCommand = "pnpm --filter @dtc/backend start"
 healthcheckPath = "/health"
 healthcheckTimeout = 300
 restartPolicyType = "ON_FAILURE"
