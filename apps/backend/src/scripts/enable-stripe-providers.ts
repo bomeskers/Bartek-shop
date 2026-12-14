@@ -24,7 +24,9 @@ export default async function enableStripeProviders({ container }: ExecArgs) {
   })
 
   for (const region of regions) {
-    const current = (region.payment_providers ?? []).map((provider) => provider.id)
+    const current = (region.payment_providers ?? []).flatMap((provider) =>
+      provider?.id ? [provider.id] : []
+    )
     const next = [
       ...current.filter(
         (id) => id === STRIPE_PROVIDER || !id.startsWith("pp_stripe")

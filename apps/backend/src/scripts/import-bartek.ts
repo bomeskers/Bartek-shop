@@ -7,9 +7,13 @@
  * Product photos live in the storefront at public/media/products.
  * When S3_BUCKET is set, the same files are also uploaded to Supabase Storage.
  */
-import type { ExecArgs } from "@medusajs/framework/types"
+import type {
+  CreateProductWorkflowInputDTO,
+  ExecArgs,
+} from "@medusajs/framework/types"
 import {
   ContainerRegistrationKeys,
+  MedusaError,
   Modules,
   ProductStatus,
 } from "@medusajs/framework/utils"
@@ -218,9 +222,11 @@ export default async function importBartek({ container }: ExecArgs) {
     entity: "api_key",
     fields: ["id", "title", "token"],
   })
-  let publishable = apiKeys.find((key) => key.title === "BARTEK Storefront")
+  const existingKey = apiKeys.find((key) => key.title === "BARTEK Storefront")
+  let publishableId = existingKey?.id
+  let publishableToken = existingKey?.token
 
-  if (!publishable) {
+  if (!publishableId) {
     const {
       result: [created],
     } = await createApiKeysWorkflow(container).run({
@@ -234,25 +240,32 @@ export default async function importBartek({ container }: ExecArgs) {
         ],
       },
     })
-    publishable = created
+    if (!created) {
+      throw new MedusaError(
+        MedusaError.Types.UNEXPECTED_STATE,
+        "Publishable API key was not created"
+      )
+    }
+    publishableId = created.id
+    publishableToken = created.token
     await linkSalesChannelsToApiKeyWorkflow(container).run({
       input: { id: created.id, add: [salesChannelId] },
     })
   }
 
-  if (publishable?.token) {
+  if (publishableToken) {
     const envPath = path.resolve(process.cwd(), "../storefront/.env.local")
     if (fs.existsSync(envPath)) {
       const current = fs.readFileSync(envPath, "utf8")
       const next = current.match(/^NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=.*$/m)
         ? current.replace(
             /^NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=.*$/m,
-            `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=${publishable.token}`
+            `NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=${publishableToken}`
           )
-        : `${current}\nNEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=${publishable.token}\n`
+        : `${current}\nNEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=${publishableToken}\n`
       fs.writeFileSync(envPath, next)
     }
-    logger.info(`Publishable API key: ${publishable.token}`)
+    logger.info(`Publishable API key: ${publishableToken}`)
   }
 
   if (!existingStores.length) {
@@ -340,9 +353,11 @@ export default async function importBartek({ container }: ExecArgs) {
     entity: "stock_location",
     fields: ["id", "name"],
   })
-  let stockLocation = locations.find((location) => location.name === "Amsterdam")
+  let stockLocationId = locations.find(
+    (location) => location.name === "Amsterdam"
+  )?.id
 
-  if (!stockLocation) {
+  if (!stockLocationId) {
     const { result } = await createStockLocationsWorkflow(container).run({
       input: {
         locations: [
@@ -357,13 +372,20 @@ export default async function importBartek({ container }: ExecArgs) {
         ],
       },
     })
-    stockLocation = result[0]
+    const createdLocation = result[0]
+    if (!createdLocation) {
+      throw new MedusaError(
+        MedusaError.Types.UNEXPECTED_STATE,
+        "Stock location was not created"
+      )
+    }
+    stockLocationId = createdLocation.id
     await link.create({
-      [Modules.STOCK_LOCATION]: { stock_location_id: stockLocation.id },
+      [Modules.STOCK_LOCATION]: { stock_location_id: stockLocationId },
       [Modules.FULFILLMENT]: { fulfillment_provider_id: "manual_manual" },
     })
     await linkSalesChannelsToStockLocationWorkflow(container).run({
-      input: { id: stockLocation.id, add: [salesChannelId] },
+      input: { id: stockLocationId, add: [salesChannelId] },
     })
   }
 
@@ -378,6 +400,12 @@ export default async function importBartek({ container }: ExecArgs) {
       fields: ["id"],
     })
     const shippingProfile = profiles[0]
+    if (!shippingProfile) {
+      throw new MedusaError(
+        MedusaError.Types.UNEXPECTED_STATE,
+        "Shipping profile is missing"
+      )
+    }
     const zones = [
       {
         name: "Nederland",
@@ -406,41 +434,58 @@ export default async function importBartek({ container }: ExecArgs) {
         name: zone.name,
         geo_zones: zone.countries.map((country_code) => ({
           country_code,
-          type: "country",
+          type: "country" as const,
         })),
       })),
     })
 
     await link.create({
-      [Modules.STOCK_LOCATION]: { stock_location_id: stockLocation.id },
+      [Modules.STOCK_LOCATION]: { stock_location_id: stockLocationId },
       [Modules.FULFILLMENT]: { fulfillment_set_id: fulfillmentSet.id },
     })
 
     await createShippingOptionsWorkflow(container).run({
-      input: zones.map((zone) => ({
-        name: `Verzending ${zone.name}`,
-        price_type: "flat" as const,
-        provider_id: "manual_manual",
-        service_zone_id: fulfillmentSet.service_zones.find(
-          (serviceZone: { name: string }) => serviceZone.name === zone.name
-        ).id,
-        shipping_profile_id: shippingProfile.id,
-        type: {
-          label: zone.label,
-          description: "Tarief is aan te passen in Medusa Admin.",
-          code: zone.name.toLowerCase(),
-        },
-        prices: [
-          { currency_code: "eur", amount: zone.price },
-          ...(regionIds.get(zone.name)
-            ? [{ region_id: regionIds.get(zone.name), amount: zone.price }]
-            : []),
-        ],
-        rules: [
-          { attribute: "enabled_in_store", value: "true", operator: "eq" as const },
-          { attribute: "is_return", value: "false", operator: "eq" as const },
-        ],
-      })),
+      input: zones.map((zone) => {
+        const serviceZone = fulfillmentSet.service_zones.find(
+          (candidate) => candidate.name === zone.name
+        )
+        if (!serviceZone) {
+          throw new MedusaError(
+            MedusaError.Types.UNEXPECTED_STATE,
+            `Service zone ${zone.name} was not created`
+          )
+        }
+        const regionId = regionIds.get(zone.name)
+        const prices: (
+          | { currency_code: string; amount: number }
+          | { region_id: string; amount: number }
+        )[] = [{ currency_code: "eur", amount: zone.price }]
+        if (regionId) {
+          prices.push({ region_id: regionId, amount: zone.price })
+        }
+
+        return {
+          name: `Verzending ${zone.name}`,
+          price_type: "flat" as const,
+          provider_id: "manual_manual",
+          service_zone_id: serviceZone.id,
+          shipping_profile_id: shippingProfile.id,
+          type: {
+            label: zone.label,
+            description: "Tarief is aan te passen in Medusa Admin.",
+            code: zone.name.toLowerCase(),
+          },
+          prices,
+          rules: [
+            {
+              attribute: "enabled_in_store",
+              value: "true",
+              operator: "eq" as const,
+            },
+            { attribute: "is_return", value: "false", operator: "eq" as const },
+          ],
+        }
+      }),
     })
   }
 
@@ -456,10 +501,16 @@ export default async function importBartek({ container }: ExecArgs) {
   })
   const existingHandles = new Set(existingProducts.map((product) => product.handle))
 
-  const { data: categories } = await query.graph({
+  const { data: existingCategories } = await query.graph({
     entity: "product_category",
     fields: ["id", "name"],
   })
+  const categories: { id: string; name: string }[] = existingCategories.flatMap(
+    (category) =>
+      category.id && category.name
+        ? [{ id: category.id, name: category.name }]
+        : []
+  )
   const categoryNames = ["Music", "Clothing", "Essentials"]
   const missingCategories = categoryNames.filter(
     (name) => !categories.some((category) => category.name === name)
@@ -473,7 +524,11 @@ export default async function importBartek({ container }: ExecArgs) {
         })),
       },
     })
-    categories.push(...result)
+    for (const category of result) {
+      if (category.id && category.name) {
+        categories.push({ id: category.id, name: category.name })
+      }
+    }
   }
   const categoryId = (name: string) =>
     categories.find((category) => category.name === name)?.id
@@ -489,7 +544,7 @@ export default async function importBartek({ container }: ExecArgs) {
     return categoryId("Music")
   }
 
-  const products = []
+  const products: CreateProductWorkflowInputDTO[] = []
   const stockBySku = new Map<string, number>()
 
   for (const product of wcProducts) {
@@ -542,14 +597,15 @@ export default async function importBartek({ container }: ExecArgs) {
       }
     })
 
+    const categoryIdForProduct = categoryFor(product)
     products.push({
       title: decodeText(product.name),
       handle: product.slug,
       description: decodeText(product.description),
       status: ProductStatus.PUBLISHED,
-      category_ids: [categoryFor(product)].filter(Boolean),
+      category_ids: categoryIdForProduct ? [categoryIdForProduct] : [],
       images,
-      thumbnail: images[0]?.url,
+      thumbnail: images[0]?.url ?? null,
       options: options.length ? options : undefined,
       variants: builtVariants,
       sales_channels: [{ id: salesChannelId }],
@@ -571,13 +627,19 @@ export default async function importBartek({ container }: ExecArgs) {
     fields: ["id", "inventory_item_id"],
   })
   const leveled = new Set(levels.map((level) => level.inventory_item_id))
-  const inventoryLevels = inventoryItems
-    .filter((item) => item.sku && stockBySku.has(item.sku) && !leveled.has(item.id))
-    .map((item) => ({
-      location_id: stockLocation.id,
-      inventory_item_id: item.id,
-      stocked_quantity: stockBySku.get(item.sku) ?? 0,
-    }))
+  const inventoryLevels = inventoryItems.flatMap((item) => {
+    const sku = item.sku
+    if (!sku || !stockBySku.has(sku) || leveled.has(item.id)) {
+      return []
+    }
+    return [
+      {
+        location_id: stockLocationId,
+        inventory_item_id: item.id,
+        stocked_quantity: stockBySku.get(sku) ?? 0,
+      },
+    ]
+  })
 
   if (inventoryLevels.length) {
     await createInventoryLevelsWorkflow(container).run({
