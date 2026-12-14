@@ -21,17 +21,6 @@ export type Release = {
 export const SPOTIFY_ARTIST_URL =
   "https://open.spotify.com/artist/5S9u01JZUSkc6uB8EpUbMf"
 
-// Placeholder. Replace per release once the real credits are in.
-const PLACEHOLDER_CREDITS: ReleaseCredit[] = [
-  { role: "Written by", name: "Lorem Ipsum" },
-  { role: "Performed by", name: "Dolor Sit Amet" },
-  { role: "Produced by", name: "Consectetur Adipiscing" },
-  { role: "Recorded at", name: "Studio Elit Sed" },
-  { role: "Mixed by", name: "Tempor Incididunt" },
-  { role: "Mastered by", name: "Labore et Dolore" },
-  { role: "Artwork", name: "Magna Aliqua" },
-]
-
 export const RELEASES: Release[] = [
   {
     slug: "open-eyes",
@@ -49,7 +38,15 @@ export const RELEASES: Release[] = [
       accent: "#232a52",
       ink: "#111219",
     },
-    credits: PLACEHOLDER_CREDITS,
+    credits: [
+      { role: "Written by", name: "BARTEK" },
+      { role: "Produced by", name: "Emiel de Nennie" },
+      { role: "Recorded at", name: "Studio Diepwest, Waarderpolder" },
+      { role: "Mixed by", name: "Emiel de Nennie" },
+      { role: "Mastered by", name: "Maurits Nijhuis" },
+      { role: "Cover photography by", name: "Mette Krah" },
+      { role: "Artwork by", name: "Tara Wilts & David Bos" },
+    ],
   },
   {
     slug: "summertime-in-the-sun",
@@ -67,7 +64,14 @@ export const RELEASES: Release[] = [
       accent: "#9c4a30",
       ink: "#14243c",
     },
-    credits: PLACEHOLDER_CREDITS,
+    credits: [
+      { role: "Written by", name: "BARTEK" },
+      { role: "Produced by", name: "Matthijs Kievit" },
+      { role: "Recorded at", name: "Agaath Studios, Born" },
+      { role: "Mixed by", name: "Matthijs Kievit" },
+      { role: "Mastered by", name: "Pieter Kloos" },
+      { role: "Artwork by", name: "BARTEK" },
+    ],
   },
   {
     slug: "bartek",
@@ -95,7 +99,14 @@ export const RELEASES: Release[] = [
       accent: "#6b6b6b",
       ink: "#f3f3f3",
     },
-    credits: PLACEHOLDER_CREDITS,
+    credits: [
+      { role: "Written by", name: "BARTEK" },
+      { role: "Produced by", name: "Matthijs Kievit & Sam Jones" },
+      { role: "Recorded at", name: "Studio Joneski, Houten" },
+      { role: "Mixed by", name: "Matthijs Kievit" },
+      { role: "Mastered by", name: "Pieter Kloos" },
+      { role: "Photography by", name: "Maarten Kamp" },
+    ],
   },
   {
     slug: "beach",
@@ -113,7 +124,14 @@ export const RELEASES: Release[] = [
       accent: "#0a0a0a",
       ink: "#0a0a0a",
     },
-    credits: PLACEHOLDER_CREDITS,
+    credits: [
+      { role: "Written by", name: "BARTEK" },
+      { role: "Produced by", name: "Matthijs Kievit" },
+      { role: "Recorded at", name: "Studio Joneski, Houten" },
+      { role: "Mixed by", name: "Matthijs Kievit" },
+      { role: "Mastered by", name: "Pieter Kloos" },
+      { role: "Artwork by", name: "Merel Woudwijk" },
+    ],
   },
   {
     slug: "ep",
@@ -131,6 +149,13 @@ export const RELEASES: Release[] = [
       accent: "#b8372b",
       ink: "#f6d9b2",
     },
-    credits: PLACEHOLDER_CREDITS,
+    credits: [
+      { role: "Written by", name: "BARTEK" },
+      { role: "Produced by", name: "BARTEK" },
+      { role: "Recorded at", name: "Agaath Studios, Born" },
+      { role: "Mixed by", name: "BARTEK" },
+      { role: "Mastered on tape by", name: "BARTEK" },
+      { role: "Artwork by", name: "Polish guy and his wife" },
+    ],
   },
 ]

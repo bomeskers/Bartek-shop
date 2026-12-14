@@ -221,9 +221,11 @@ const ReleaseLayer = ({
       })}
     >
       <div className="music-bg" aria-hidden="true">
-        <span className="music-shape music-shape--a" />
-        <span className="music-shape music-shape--b" />
-        <span className="music-shape music-shape--c" />
+        <div className="music-wash">
+          <span className="music-shape music-shape--a" />
+          <span className="music-shape music-shape--b" />
+          <span className="music-shape music-shape--c" />
+        </div>
         <YearRoll year={shownYear} className="music-bigyear" />
         <span className="music-tint" />
       </div>

@@ -1505,18 +1505,7 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
   inset: 0;
   overflow: hidden;
   pointer-events: none;
-  background:
-    radial-gradient(
-      90% 70% at 100% 0%,
-      color-mix(in srgb, var(--glow) 38%, transparent),
-      transparent 70%
-    ),
-    linear-gradient(
-      180deg,
-      transparent 50%,
-      color-mix(in srgb, var(--ink) 10%, transparent)
-    ),
-    var(--base);
+  background: var(--base);
 }
 
 .music-bg::after {
@@ -1524,7 +1513,17 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
   position: absolute;
   inset: 0;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  opacity: 0.16;
+  opacity: 0.1;
+}
+
+/* The colour fields sit in a layer bigger than the screen, then get
+   blurred together. The extra inset keeps the blur from clipping into
+   a hard edge at the frame. */
+.music-wash {
+  position: absolute;
+  inset: -18vmax;
+  filter: blur(46px);
+  transform: translateZ(0);
 }
 
 .music-shape {
@@ -1538,38 +1537,47 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
 }
 
 .music-shape--a {
-  top: var(--a-y);
-  left: var(--a-x);
-  width: var(--a-size);
+  top: calc(var(--a-y) + 18vmax);
+  left: calc(var(--a-x) + 18vmax);
+  width: calc(var(--a-size) * 1.35);
   aspect-ratio: 1;
   border-radius: 50%;
-  background: var(--glow);
+  background: radial-gradient(
+    circle,
+    var(--glow) 0 42%,
+    transparent 76%
+  );
   animation: music-drift-a 24s ease-in-out infinite alternate;
 }
 
 .music-shape--b {
-  top: var(--b-y);
-  left: var(--b-x);
-  width: var(--b-w);
-  height: var(--b-h);
-  border-radius: 999px;
-  background: var(--accent);
+  top: calc(var(--b-y) + 18vmax);
+  left: calc(var(--b-x) + 18vmax);
+  width: calc(var(--b-w) * 1.2);
+  height: calc(var(--b-h) * 2.1);
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    var(--accent) 0 38%,
+    transparent 74%
+  );
+  opacity: 0.92;
   rotate: var(--b-turn);
   animation: music-drift-b 31s ease-in-out infinite alternate;
 }
 
 .music-shape--c {
-  top: var(--c-y);
-  left: var(--c-x);
-  width: var(--c-size);
+  top: calc(var(--c-y) + 18vmax);
+  left: calc(var(--c-x) + 18vmax);
+  width: calc(var(--c-size) * 1.65);
   aspect-ratio: 1;
   border-radius: 50%;
-  background: repeating-radial-gradient(
+  background: radial-gradient(
     circle,
-    var(--ink) 0 2px,
-    transparent 2px 1.5vmax
+    color-mix(in srgb, var(--ink) 75%, var(--glow)) 0 34%,
+    transparent 72%
   );
-  opacity: 0.2;
+  opacity: 0.5;
   animation: music-drift-c 19s ease-in-out infinite alternate;
 }
 
@@ -2306,6 +2314,386 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
 
   .music-stage *,
   .music-stage *::after {
+    transition: none !important;
+  }
+}
+
+/* Videos */
+
+html:not(.menu-open) div:has(> .video-stage) .header-tools {
+  color: #f4f1ea;
+  transition: color 0.35s ease;
+}
+
+html:not(.menu-open) div:has(> .video-stage) .header-tools__account:hover,
+html:not(.menu-open) div:has(> .video-stage) .header-tools__cart:hover {
+  color: inherit;
+  opacity: 0.6;
+}
+
+.video-stage {
+  --video-bar: max(13vh, 5rem);
+  --video-horse: 6.75rem;
+  --video-rail: 8.75rem;
+  --video-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  color: #f4f1ea;
+}
+
+@media (min-width: 1024px) {
+  .video-stage {
+    --video-horse: 8.75rem;
+  }
+}
+
+.video-wordmark {
+  color: #f4f1ea;
+}
+
+.video-scroll {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden auto;
+  overscroll-behavior: none;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+}
+
+.video-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* One screen of scroll per video. The view stays put and the stops only
+   give the scroll its length and its snap points. */
+.video-track {
+  position: relative;
+  height: calc(var(--count) * 100%);
+}
+
+.video-stop {
+  position: absolute;
+  top: calc(var(--index) * 100% / var(--count));
+  left: 0;
+  width: 100%;
+  height: calc(100% / var(--count));
+  pointer-events: none;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+}
+
+.video-view {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: calc(100% / var(--count));
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* --enter and --leave run 0 to 1 with the scroll. A video wipes in over
+   the one before it, behind a slanted edge. */
+.video-layer {
+  --enter: 0;
+  --leave: 0;
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  visibility: hidden;
+  background: #070707;
+  color: #f4f1ea;
+  clip-path: polygon(
+    0 calc((1 - var(--enter)) * 116%),
+    100% calc((1 - var(--enter)) * 116% - 16%),
+    100% 120%,
+    0 120%
+  );
+}
+
+.video-layer[data-live],
+.video-scroll:not([data-ready]) .video-layer:first-of-type {
+  visibility: visible;
+}
+
+.video-scroll:not([data-ready]) .video-layer:first-of-type {
+  --enter: 1;
+}
+
+.video-bg {
+  position: absolute;
+  inset: 0;
+}
+
+.video-bg__image {
+  position: absolute;
+  inset: -5%;
+  width: 110%;
+  height: 110%;
+  object-fit: cover;
+  filter: blur(26px) saturate(0.72) brightness(0.42);
+  transform: scale(calc(1.04 - var(--leave) * 0.03));
+}
+
+.video-veil {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      180deg,
+      rgb(0 0 0 / 0.62) 0%,
+      rgb(0 0 0 / 0.28) 32%,
+      rgb(0 0 0 / 0.38) 58%,
+      rgb(0 0 0 / 0.78) 100%
+    ),
+    radial-gradient(ellipse at center, transparent 10%, rgb(0 0 0 / 0.42) 100%);
+}
+
+.video-body {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  align-items: center;
+  height: 100%;
+  min-height: 0;
+  padding: calc(var(--video-bar) + 0.35rem) calc(var(--video-rail) + 1rem)
+    1.35rem calc(var(--video-horse) + 1rem);
+}
+
+.video-head {
+  container-type: inline-size;
+  min-width: 0;
+  text-align: center;
+  opacity: calc(1 - var(--leave) * 1.35);
+  transform: translate3d(0, calc((1 - var(--enter)) * 10vh), 0);
+}
+
+.video-kind {
+  margin: 0 0 0.45rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  line-height: 1;
+  text-transform: uppercase;
+  opacity: 0.72;
+}
+
+.video-title {
+  margin: 0;
+  padding-bottom: 0.08em;
+  color: #f4f1ea;
+  font-family: var(--font-obviously), sans-serif;
+  font-size: min(
+    calc(100cqw / (max(var(--len), 6) * 0.5)),
+    calc(16vh / var(--rows)),
+    5.5rem
+  );
+  font-style: italic;
+  font-weight: 700;
+  font-synthesis: none;
+  letter-spacing: -0.01em;
+  line-height: 0.86;
+  text-transform: uppercase;
+}
+
+.video-title__line {
+  display: block;
+  white-space: nowrap;
+  clip-path: inset(-0.25em -100vw -0.14em -100vw);
+}
+
+.video-char {
+  display: inline-block;
+  transform: translate3d(calc(var(--leave) * var(--spread) * 0.12em), 0, 0);
+}
+
+.video-char > span {
+  display: inline-block;
+  transform: translate3d(0, 118%, 0) rotate(8deg);
+  transform-origin: 0 100%;
+  transition: transform 0.4s cubic-bezier(0.6, 0, 0.9, 0.3);
+}
+
+.video-layer[data-active] .video-char > span {
+  transform: none;
+  transition: transform 0.9s var(--video-ease) calc(var(--i) * 32ms + 60ms);
+}
+
+.video-frame-wrap {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  container-type: size;
+  opacity: calc(1 - var(--leave) * 1.2);
+  transform: translate3d(0, calc((1 - var(--enter)) * 16vh), 0);
+}
+
+.video-frame {
+  position: relative;
+  width: min(100cqw, calc(100cqh * 16 / 9), 72rem);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #000;
+  box-shadow:
+    0 1.6rem 4rem -1.1rem rgb(0 0 0 / 0.72),
+    0 0 0 1px rgb(255 255 255 / 0.14);
+}
+
+.video-frame__still,
+.video-frame__player {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.video-frame__still {
+  object-fit: cover;
+}
+
+.video-frame__player {
+  z-index: 1;
+  background: #000;
+}
+
+.video-rail {
+  position: absolute;
+  top: 50%;
+  right: clamp(0.75rem, 1.6vw, 1.5rem);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.1rem;
+  color: #f4f1ea;
+  translate: 0 -50%;
+}
+
+.video-rail__stop {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  border: 0;
+  padding: 0.38rem 0;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  line-height: 1;
+  opacity: 0.42;
+  cursor: pointer;
+  transition: opacity 0.3s ease;
+}
+
+.video-rail__stop::after {
+  content: "";
+  flex: none;
+  width: 0.7rem;
+  height: 2px;
+  background: currentColor;
+  transition: width 0.45s var(--video-ease);
+}
+
+.video-rail__stop:hover {
+  opacity: 0.8;
+}
+
+.video-rail__stop:focus-visible {
+  outline: 2px solid #ffd913;
+  outline-offset: 3px;
+}
+
+.video-rail__stop[aria-current] {
+  opacity: 1;
+}
+
+.video-rail__stop[aria-current]::after {
+  width: 1.7rem;
+}
+
+.video-rail__label {
+  white-space: nowrap;
+}
+
+@media (max-width: 899px) {
+  .video-stage {
+    --video-horse: 0px;
+    --video-rail: 1.35rem;
+  }
+
+  .video-body {
+    padding: calc(var(--video-bar) + 0.2rem) 1.15rem 1.15rem 1.15rem;
+  }
+
+  .video-title {
+    font-size: min(
+      calc(100cqw / (max(var(--len), 6) * 0.48)),
+      calc(12vh / var(--rows)),
+      3.15rem
+    );
+  }
+
+  .video-kind {
+    margin-bottom: 0.3rem;
+    font-size: 0.64rem;
+    letter-spacing: 0.18em;
+  }
+
+  .video-rail {
+    right: 0.35rem;
+    gap: 0;
+  }
+
+  .video-rail__label {
+    display: none;
+  }
+
+  .video-rail__stop {
+    padding: 0.48rem 0.15rem;
+  }
+
+  .video-rail__stop::after {
+    width: 0.5rem;
+  }
+
+  .video-rail__stop[aria-current]::after {
+    width: 1.05rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .video-layer {
+    clip-path: none;
+  }
+
+  .video-layer[data-live]:not([data-active]) {
+    visibility: hidden;
+  }
+
+  .video-bg__image,
+  .video-head,
+  .video-frame-wrap,
+  .video-char,
+  .video-char > span {
+    transform: none;
+  }
+
+  .video-head,
+  .video-frame-wrap {
+    opacity: 1;
+  }
+
+  .video-stage *,
+  .video-stage *::after {
     transition: none !important;
   }
 }

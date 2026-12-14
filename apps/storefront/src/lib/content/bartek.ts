@@ -14,13 +14,53 @@ export const SOCIALS = [
   { label: "Spotify", href: "https://open.spotify.com/artist/5S9u01JZUSkc6uB8EpUbMf" },
 ]
 
-export const VIDEOS = [
-  { id: "yOAOto79niI", title: "BARTEK" },
-  { id: "rBpZvH5yNAg", title: "BARTEK" },
-  { id: "j_afsBOdISI", title: "BARTEK" },
-  { id: "P7JGWwLQhlU", title: "BARTEK" },
-  { id: "nDlt_PEYofs", title: "BARTEK" },
-  { id: "oQtaK4XbeRs", title: "BARTEK" },
+export type VideoKind = "Official" | "Live" | "Session"
+
+export type Video = {
+  id: string
+  title: string
+  // The title as it breaks on screen. One entry per line.
+  lines: string[]
+  kind: VideoKind
+}
+
+export const VIDEOS: Video[] = [
+  {
+    id: "yOAOto79niI",
+    title: "Sunken Eyes",
+    lines: ["Sunken Eyes"],
+    kind: "Official",
+  },
+  {
+    id: "rBpZvH5yNAg",
+    title: "22",
+    lines: ["22"],
+    kind: "Official",
+  },
+  {
+    id: "j_afsBOdISI",
+    title: "22",
+    lines: ["22"],
+    kind: "Live",
+  },
+  {
+    id: "P7JGWwLQhlU",
+    title: "Beach",
+    lines: ["Beach"],
+    kind: "Official",
+  },
+  {
+    id: "nDlt_PEYofs",
+    title: "3voor12",
+    lines: ["3voor12"],
+    kind: "Session",
+  },
+  {
+    id: "oQtaK4XbeRs",
+    title: "Nothing",
+    lines: ["Nothing"],
+    kind: "Live",
+  },
 ]
 
 export const ARCHIVES: Record<
