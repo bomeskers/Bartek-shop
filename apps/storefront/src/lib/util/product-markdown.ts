@@ -1,4 +1,5 @@
 import { HttpTypes } from "@medusajs/types"
+import { getCalculatedAmountWithTax } from "./get-product-price"
 import { isVariantInStock } from "./inventory"
 import { convertToLocale } from "./money"
 import { getPricedVariants } from "./product-structured-data"
@@ -25,11 +26,7 @@ export const renderProductMarkdown = ({
 
   const policyLines = policies
     ? `
-- Shipping: ${
-        policies.shippingRate === 0
-          ? "free"
-          : convertToLocale({ amount: policies.shippingRate, currency_code: currency })
-      }, ships in ${formatDayRange(policies.handlingDays)} business days, delivery ${formatDayRange(policies.transitDays)} business days
+- Shipping: calculated at checkout, ships in ${formatDayRange(policies.handlingDays)} business days, delivery ${formatDayRange(policies.transitDays)} business days
 - Returns: within ${policies.returnWindowDays} days of delivery, ${
         policies.freeReturns ? "free return shipping" : "return shipping paid by the customer"
       }`
@@ -41,14 +38,19 @@ export const renderProductMarkdown = ({
       .map((value) => `${optionTitles.get(value.option_id ?? "") ?? "Option"}: ${value.value}`)
       .join(", ")
     const price = convertToLocale({
-      amount: variant.calculated_price!.calculated_amount!,
+      amount: getCalculatedAmountWithTax(variant.calculated_price)!,
       currency_code: currency,
     })
     const stock = isVariantInStock(variant) ? "In stock" : "Out of stock"
     return `| ${options || variant.title} | ${variant.sku ?? ""} | ${price} | ${stock} | \`${variant.id}\` |`
   })
 
-  return `# ${product.title}
+  const subtitle = product.subtitle?.trim()
+  const heading = subtitle
+    ? `# ${product.title}\n\n${subtitle}`
+    : `# ${product.title}`
+
+  return `${heading}
 
 ${product.description ?? ""}
 

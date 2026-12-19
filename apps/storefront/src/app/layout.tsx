@@ -1,4 +1,5 @@
 import { getBaseURL } from "@lib/util/env"
+import GoogleTagManager from "@modules/layout/components/google-tag-manager"
 import { Metadata } from "next"
 import localFont from "next/font/local"
 import "styles/globals.css"
@@ -37,6 +38,11 @@ const obviously = localFont({
       style: "normal",
     },
     {
+      path: "../fonts/obviously-condensed-italic.otf",
+      weight: "400",
+      style: "italic",
+    },
+    {
       path: "../fonts/obviously-condensed-bold-italic.otf",
       weight: "700",
       style: "italic",
@@ -44,6 +50,7 @@ const obviously = localFont({
   ],
   variable: "--font-obviously",
   display: "swap",
+  adjustFontFallback: false,
 })
 
 export const metadata: Metadata = {
@@ -67,6 +74,7 @@ export default function RootLayout(props: { children: React.ReactNode }) {
         <link rel="ucp" href="/.well-known/ucp" />
       </head>
       <body className="bg-black font-sans text-[#f4f1ea]">
+        <GoogleTagManager />
         <main className="relative">{props.children}</main>
       </body>
     </html>

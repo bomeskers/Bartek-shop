@@ -9,7 +9,7 @@ import {
   StorePrice,
 } from "@medusajs/types"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import { Button, clx } from "@modules/common/components/ui"
+import { clx } from "@modules/common/components/ui"
 import { useState } from "react"
 import { StoreFreeShippingPrice } from "types/global"
 
@@ -210,18 +210,21 @@ function FreeShippingPopup({
       )}
     >
       <div>
-        <Button
-          className="rounded-full bg-neutral-900 shadow-none outline-none border-none text-[15px] p-2"
+        <button
+          type="button"
+          className="border-0 p-2"
+          style={{ background: "var(--ink)", color: "var(--paper)" }}
           onClick={() => setIsClosed(true)}
+          aria-label="Close"
         >
           <XMark />
-        </Button>
+        </button>
       </div>
 
-      <div className="w-[400px] bg-black text-white p-6 rounded-lg ">
+      <div className="w-[400px] bg-[var(--paper)] p-6 text-[var(--ink)] shadow-[0_18px_50px_rgb(20_20_20/0.16)]">
         <div className="pb-4">
           <div className="space-y-3">
-            <div className="flex justify-between text-[15px] text-neutral-400">
+            <div className="flex justify-between text-[15px]">
               <div>
                 {price.target_reached ? (
                   <div className="flex items-center gap-1.5">
@@ -239,7 +242,7 @@ function FreeShippingPopup({
                 })}
               >
                 Only{" "}
-                <span className="text-white">
+                <span>
                   {convertToLocale({
                     amount: price.target_remaining,
                     currency_code: cart.currency_code,
@@ -251,29 +254,29 @@ function FreeShippingPopup({
             <div className="flex justify-between gap-1">
               <div
                 className={clx(
-                  "bg-gradient-to-r from-zinc-400 to-zinc-500 h-1.5 rounded-full max-w-full duration-500 ease-in-out",
+                  "h-1.5 max-w-full bg-[var(--ink)] duration-500 ease-in-out",
                   {
-                    "from-green-400 to-green-500": price.target_reached,
+                    "opacity-40": price.target_reached,
                   }
                 )}
                 style={{ width: `${price.remaining_percentage}%` }}
               ></div>
-              <div className="bg-zinc-600 h-1.5 rounded-full w-fit flex-grow"></div>
+              <div className="h-1.5 w-fit flex-grow bg-[var(--ink-faint)]"></div>
             </div>
           </div>
         </div>
 
         <div className="flex gap-3">
           <LocalizedClientLink
-            className="rounded-2xl bg-transparent shadow-none outline-none border-[1px] border-white text-[15px] py-2.5 px-4"
+            className="shadow-[inset_0_-0.12em_0_currentColor]"
             href="/cart"
           >
             View cart
           </LocalizedClientLink>
 
           <LocalizedClientLink
-            className="flex-grow rounded-2xl bg-white text-neutral-950 shadow-none outline-none border-[1px] border-white text-[15px] py-2.5 px-4 text-center"
-            href="/store"
+            className="shadow-[inset_0_-0.12em_0_currentColor]"
+            href="/merch"
           >
             View products
           </LocalizedClientLink>

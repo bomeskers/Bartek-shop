@@ -27,6 +27,10 @@ export default function TermsPage() {
         <TextLink href="mailto:bartekholland@gmail.com">bartekholland@gmail.com</TextLink>{" "}
         with your order number.
       </p>
+      <p>
+        How we handle personal data is described in the{" "}
+        <TextLink href="/privacy">privacy policy</TextLink>.
+      </p>
       <p>The original terms page on bartekholland.com had no published text.</p>
     </BandPage>
   )

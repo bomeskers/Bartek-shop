@@ -1,4 +1,5 @@
 import { HttpTypes } from "@medusajs/types"
+import { getCalculatedAmountWithTax } from "./get-product-price"
 import { isVariantInStock } from "./inventory"
 import { STORE_NAME } from "./site"
 import {
@@ -12,7 +13,7 @@ const SCHEMA_OUT_OF_STOCK = "https://schema.org/OutOfStock"
 
 export const getPricedVariants = (product: HttpTypes.StoreProduct) =>
   (product.variants ?? []).filter(
-    (variant) => variant.calculated_price?.calculated_amount != null
+    (variant) => getCalculatedAmountWithTax(variant.calculated_price) != null
   )
 
 export const buildProductStructuredData = ({
@@ -33,7 +34,10 @@ export const buildProductStructuredData = ({
   if (!images.length && product.thumbnail) {
     images.push(product.thumbnail)
   }
-  const description = product.description || product.title
+  const productName = [product.title?.trim(), product.subtitle?.trim()]
+    .filter(Boolean)
+    .join(" ")
+  const description = product.description || productName
   const brand = { "@type": "Brand", name: STORE_NAME }
   const policies = getRegionPolicies(region)
   const optionTitles = new Map(
@@ -44,7 +48,7 @@ export const buildProductStructuredData = ({
     "@type": "Offer",
     url,
     sku: variant.sku || undefined,
-    price: variant.calculated_price!.calculated_amount!.toFixed(2),
+    price: getCalculatedAmountWithTax(variant.calculated_price)!.toFixed(2),
     priceCurrency: currency,
     availability: isVariantInStock(variant)
       ? SCHEMA_IN_STOCK
@@ -64,7 +68,7 @@ export const buildProductStructuredData = ({
     return {
       "@context": "https://schema.org",
       "@type": "Product",
-      name: product.title,
+      name: productName,
       description,
       image: images,
       brand,
@@ -77,7 +81,7 @@ export const buildProductStructuredData = ({
   return {
     "@context": "https://schema.org",
     "@type": "ProductGroup",
-    name: product.title,
+    name: productName,
     description,
     image: images,
     brand,
@@ -88,7 +92,7 @@ export const buildProductStructuredData = ({
       const variantUrl = `${productUrl}?v_id=${variant.id}`
       return {
         "@type": "Product",
-        name: `${product.title} - ${variant.title}`,
+        name: `${productName} - ${variant.title}`,
         sku: variant.sku || undefined,
         image: variant.images?.[0]?.url || images[0],
         additionalProperty: (variant.options ?? []).map((value) => ({

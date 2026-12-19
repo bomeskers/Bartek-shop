@@ -4,6 +4,7 @@ import { listProducts } from "@lib/data/products"
 import { getRegion, listRegions } from "@lib/data/regions"
 import ProductTemplate from "@modules/products/templates"
 import { HttpTypes } from "@medusajs/types"
+import { getCalculatedAmountWithTax } from "@lib/util/get-product-price"
 import { isVariantInStock } from "@lib/util/inventory"
 import {
   buildProductStructuredData,
@@ -40,10 +41,13 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
   const [origin, regions] = await Promise.all([getSiteOrigin(), listRegions()])
   const path = `/products/${product.handle}`
   const productUrl = `${origin}/${params.countryCode}${path}`
-  const description = product.description || product.title
+  const productName = [product.title?.trim(), product.subtitle?.trim()]
+    .filter(Boolean)
+    .join(" ")
+  const description = product.description || productName
 
   return {
-    title: `${product.title} | ${STORE_NAME}`,
+    title: `${productName} | ${STORE_NAME}`,
     description,
     alternates: {
       canonical: productUrl,
@@ -56,7 +60,7 @@ export async function generateMetadata(props: Props): Promise<Metadata> {
       types: { "text/markdown": `${productUrl}.md` },
     },
     openGraph: {
-      title: `${product.title} | ${STORE_NAME}`,
+      title: `${productName} | ${STORE_NAME}`,
       description,
       url: productUrl,
       images: product.thumbnail ? [product.thumbnail] : [],
@@ -75,14 +79,16 @@ const ProductMetaTags = ({
   const cheapest = variants.reduce<HttpTypes.StoreProductVariant | undefined>(
     (min, v) =>
       !min ||
-      v.calculated_price!.calculated_amount! <
-        min.calculated_price!.calculated_amount!
+      getCalculatedAmountWithTax(v.calculated_price)! <
+        getCalculatedAmountWithTax(min.calculated_price)!
         ? v
         : min,
     undefined
   )
   const currency = region.currency_code.toUpperCase()
-  const amount = cheapest?.calculated_price?.calculated_amount?.toFixed(2)
+  const amount = getCalculatedAmountWithTax(
+    cheapest?.calculated_price
+  )?.toFixed(2)
 
   return (
     <>

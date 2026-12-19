@@ -52,11 +52,18 @@ export const listProducts = async ({
     }
   }
 
+  const pricingCountryCode = (
+    countryCode ||
+    region.countries?.[0]?.iso_2 ||
+    ""
+  ).toLowerCase()
+
   const headers = {
     ...(await getAuthHeaders()),
   }
 
   const next = {
+    revalidate: 60,
     ...(await getCacheOptions("products")),
   }
 
@@ -72,6 +79,7 @@ export const listProducts = async ({
           fields:
             "*variants.calculated_price,+variants.inventory_quantity,*variants.images,*variants.options,+metadata,+tags,",
           ...queryParams,
+          ...(pricingCountryCode ? { country_code: pricingCountryCode } : {}),
         },
         headers,
         next,

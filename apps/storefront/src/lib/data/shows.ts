@@ -162,23 +162,34 @@ function ticketUrl(offers: BandsintownOffer[] | undefined) {
   return (tickets ?? withUrl[0])?.url ?? null
 }
 
-export function formatShowDate(datetime: string) {
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+]
+
+export function showDateParts(datetime: string) {
   const [datePart, timePart = ""] = datetime.split("T")
   const [year, month, day] = datePart.split("-").map(Number)
   const [hour = "00", minute = "00"] = timePart.split(":")
-  if (!year || !month || !day) {
-    return datetime
+  if (!year || !month || !day || !MONTHS[month - 1]) {
+    return { day: "", month: datetime, time: "" }
   }
 
-  const label = new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(new Date(year, month - 1, day))
+  const hasTime = !(hour === "00" && minute.startsWith("00"))
 
-  if (hour === "00" && minute.startsWith("00")) {
-    return label
+  return {
+    day: String(day).padStart(2, "0"),
+    month: `${MONTHS[month - 1]} ’${String(year).slice(-2)}`,
+    time: hasTime ? `${hour.padStart(2, "0")}:${minute.slice(0, 2)}` : "",
   }
-
-  return `${label}, ${hour.padStart(2, "0")}:${minute.slice(0, 2)}`
 }

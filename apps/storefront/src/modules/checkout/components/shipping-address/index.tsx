@@ -35,7 +35,6 @@ const ShippingAddress = ({
     () => cart?.region?.countries?.map((c) => c.iso_2),
     [cart?.region]
   )
-
   // check if customer has saved addresses that are in the current region
   const addressesInRegion = useMemo(
     () =>
@@ -133,6 +132,7 @@ const ShippingAddress = ({
         />
         <Input
           label="Address"
+          id="shipping_address.address_1"
           name="shipping_address.address_1"
           autoComplete="address-line1"
           value={formData["shipping_address.address_1"]}

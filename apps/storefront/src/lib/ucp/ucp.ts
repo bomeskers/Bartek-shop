@@ -1,3 +1,4 @@
+import { getCalculatedAmountWithTax } from "@lib/util/get-product-price"
 import { isVariantInStock } from "@lib/util/inventory"
 import { HttpTypes } from "@medusajs/types"
 
@@ -101,9 +102,11 @@ export const toUcpProduct = (
     (product.options ?? []).map((option) => [option.id, option.title])
   )
   const variants = (product.variants ?? []).filter(
-    (variant) => variant.calculated_price?.calculated_amount != null
+    (variant) => getCalculatedAmountWithTax(variant.calculated_price) != null
   )
-  const amounts = variants.map((v) => v.calculated_price!.calculated_amount!)
+  const amounts = variants.map(
+    (v) => getCalculatedAmountWithTax(v.calculated_price)!
+  )
 
   return {
     id: product.id,
@@ -129,7 +132,10 @@ export const toUcpProduct = (
         sku: variant.sku ?? undefined,
         title: variant.title ?? product.title,
         url: `${productUrl}?v_id=${variant.id}`,
-        price: toMoney(variant.calculated_price!.calculated_amount, currencyCode),
+        price: toMoney(
+          getCalculatedAmountWithTax(variant.calculated_price),
+          currencyCode
+        ),
         availability: { available, status: available ? "in_stock" : "out_of_stock" },
         options: (variant.options ?? []).map((value) => ({
           name: optionTitles.get(value.option_id ?? "") ?? "",

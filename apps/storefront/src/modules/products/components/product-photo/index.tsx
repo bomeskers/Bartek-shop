@@ -1,6 +1,8 @@
 "use client"
 
+import { getProductSlides } from "@lib/util/product-images"
 import { HttpTypes } from "@medusajs/types"
+import ProductImageSlider from "@modules/products/components/product-image-slider"
 import { useSearchParams } from "next/navigation"
 import { useEffect, useMemo, useState } from "react"
 
@@ -28,16 +30,18 @@ const ProductPhoto = ({ product }: { product: HttpTypes.StoreProduct }) => {
   useEffect(() => setMounted(true), [])
 
   const variantId = mounted ? searchParams.get("v_id") ?? undefined : undefined
-  const src = useMemo(() => {
-    const images = getImagesForVariant(product, variantId) ?? []
-    return images[0]?.url || product.thumbnail || null
+  const images = useMemo(() => {
+    const variantImages = getImagesForVariant(product, variantId)
+    return getProductSlides(product, variantImages)
   }, [product, variantId])
 
   return (
     <div className="product-photo">
-      {src ? (
-        <img src={src} alt={product.title ?? ""} draggable={false} />
-      ) : null}
+      <ProductImageSlider
+        images={images}
+        alt={product.title ?? ""}
+        enableSwipe
+      />
     </div>
   )
 }

@@ -1,4 +1,7 @@
-import { formatShowDate, type Show } from "@lib/data/shows"
+import { showDateParts, type Show } from "@lib/data/shows"
+import { type CSSProperties } from "react"
+
+const rowVars = (index: number) => ({ "--i": index }) as CSSProperties
 
 export default function ShowsStage({
   upcoming,
@@ -14,8 +17,8 @@ export default function ShowsStage({
         <p className="shows-kicker">Upcoming</p>
         {upcoming.length ? (
           <ul className="shows-list">
-            {upcoming.map((show) => (
-              <UpcomingShow key={show.id} show={show} />
+            {upcoming.map((show, index) => (
+              <UpcomingShow key={show.id} show={show} index={index} />
             ))}
           </ul>
         ) : (
@@ -26,8 +29,8 @@ export default function ShowsStage({
         <section>
           <p className="shows-kicker">Past</p>
           <ul className="shows-list">
-            {past.map((show) => (
-              <PastShow key={show.id} show={show} />
+            {past.map((show, index) => (
+              <PastShow key={show.id} show={show} index={index} />
             ))}
           </ul>
         </section>
@@ -45,21 +48,26 @@ export default function ShowsStage({
   )
 }
 
-function UpcomingShow({ show }: { show: Show }) {
+function UpcomingShow({ show, index }: { show: Show; index: number }) {
   return (
-    <li className={show.image ? "shows-row shows-row--photo" : "shows-row"}>
+    <li
+      className={show.image ? "shows-row shows-row--photo" : "shows-row"}
+      style={rowVars(index)}
+    >
+      <ShowStamp show={show} />
       {show.image ? <VenuePhoto show={show} src={show.image} /> : null}
       <ShowCopy show={show} />
     </li>
   )
 }
 
-function PastShow({ show }: { show: Show }) {
+function PastShow({ show, index }: { show: Show; index: number }) {
   const frames = show.collage
   const count = Math.min(frames.length, 3)
 
   return (
-    <li className="shows-row shows-past">
+    <li className="shows-row shows-past" style={rowVars(index)}>
+      <ShowStamp show={show} />
       {frames.length ? (
         <div className={`shows-collage shows-collage--${count || 1}`}>
           {frames.map((src, index) => (
@@ -72,6 +80,18 @@ function PastShow({ show }: { show: Show }) {
   )
 }
 
+function ShowStamp({ show }: { show: Show }) {
+  const parts = showDateParts(show.datetime)
+
+  return (
+    <time className="shows-date" dateTime={show.datetime}>
+      {parts.day ? <span className="shows-date__day">{parts.day}</span> : null}
+      <span className="shows-date__month">{parts.month}</span>
+      {parts.time ? <span className="shows-date__time">{parts.time}</span> : null}
+    </time>
+  )
+}
+
 function ShowCopy({ show, quiet }: { show: Show; quiet?: boolean }) {
   const name = show.title || show.venueName || "Show"
   const venue =
@@ -80,35 +100,27 @@ function ShowCopy({ show, quiet }: { show: Show; quiet?: boolean }) {
       : null
   const place = [show.city, show.country].filter(Boolean).join(", ")
   const href = show.ticketUrl || show.eventUrl
+  const lines = [venue, place].filter((line): line is string => Boolean(line))
 
   return (
-    <div className="shows-copy">
+    <div className={show.lineup.length ? "shows-copy shows-copy--band" : "shows-copy"}>
       <p className={quiet ? "shows-name shows-name--caption" : "shows-name"}>
         {name}
       </p>
-      <p className="shows-meta">
-        {formatShowDate(show.datetime)}
-        {venue ? (
-          <>
-            <br />
-            {venue}
-          </>
-        ) : null}
-        {place ? (
-          <>
-            <br />
-            {place}
-          </>
-        ) : null}
-        {href ? (
-          <>
-            <br />
+      {lines.length || href ? (
+        <p className="shows-meta">
+          {lines.map((line) => (
+            <span key={line} className="shows-meta__line">
+              {line}
+            </span>
+          ))}
+          {href ? (
             <a href={href} target="_blank" rel="noreferrer">
               {show.ticketUrl ? "Tickets" : "Details"}
             </a>
-          </>
-        ) : null}
-      </p>
+          ) : null}
+        </p>
+      ) : null}
       {show.lineup.length ? (
         <p className="shows-lineup">{show.lineup.join(" · ")}</p>
       ) : null}

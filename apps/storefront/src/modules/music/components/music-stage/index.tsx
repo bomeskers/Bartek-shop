@@ -16,7 +16,6 @@ import {
 const TOP_LEAD = 0.14
 const SETTLE_MS = 180
 const TICKER_MIN_ITEMS = 14
-const DIGITS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]
 const FALLBACK_INK = "#f4f1ea"
 
 type Scene = {
@@ -90,30 +89,6 @@ const scrollToRelease = (scroller: HTMLElement, index: number, last: number) => 
   })
 }
 
-const YearRoll = ({ year, className }: { year: number; className?: string }) => {
-  const digits = String(year).padStart(4, "0").split("")
-
-  return (
-    <span
-      className={className ? `music-roll ${className}` : "music-roll"}
-      aria-hidden="true"
-    >
-      {digits.map((digit, index) => (
-        <span key={index} className="music-roll__col">
-          <span
-            className="music-roll__strip"
-            style={vars({ "--digit": digit, "--i": index })}
-          >
-            {DIGITS.map((value) => (
-              <span key={value}>{value}</span>
-            ))}
-          </span>
-        </span>
-      ))}
-    </span>
-  )
-}
-
 const Title = ({ release }: { release: Release }) => {
   const longest = Math.max(...release.lines.map((line) => line.length))
   const starts = release.lines.map(
@@ -132,12 +107,9 @@ const Title = ({ release }: { release: Release }) => {
             <span
               key={column}
               className="music-char"
-              style={vars({
-                "--i": starts[row] + column,
-                "--spread": column - (line.length - 1) / 2,
-              })}
+              style={vars({ "--i": starts[row] + column })}
             >
-              <span>{char === " " ? "\u00a0" : char}</span>
+              {char === " " ? "\u00a0" : char}
             </span>
           ))}
         </span>
@@ -185,7 +157,6 @@ const ReleaseLayer = ({
   index,
   active,
   flipped,
-  shownYear,
   nextBase,
   player,
   playerKey,
@@ -195,7 +166,6 @@ const ReleaseLayer = ({
   index: number
   active: boolean
   flipped: boolean
-  shownYear: number
   nextBase: string
   player: boolean
   playerKey: number
@@ -217,6 +187,7 @@ const ReleaseLayer = ({
         "--accent": palette.accent,
         "--ink": palette.ink,
         "--next": nextBase,
+        "--tracks": Math.max(release.tracks.length, 1),
         zIndex: index,
       })}
     >
@@ -226,7 +197,6 @@ const ReleaseLayer = ({
           <span className="music-shape music-shape--b" />
           <span className="music-shape music-shape--c" />
         </div>
-        <YearRoll year={shownYear} className="music-bigyear" />
         <span className="music-tint" />
       </div>
 
@@ -325,7 +295,6 @@ const MusicStage = ({ releases }: { releases: Release[] }) => {
   const last = releases.length - 1
   const topInk = releases[scene.top]?.palette.ink ?? FALLBACK_INK
   const railInk = releases[Math.max(scene.active, 0)]?.palette.ink ?? FALLBACK_INK
-  const activeYear = releases[scene.active]?.year ?? 0
 
   useLayoutEffect(() => {
     const scroller = scrollerRef.current
@@ -340,6 +309,11 @@ const MusicStage = ({ releases }: { releases: Release[] }) => {
     let settleTimer = 0
     let seenActive = -1
     let seenTop = -1
+    const painted = layers.map(() => ({
+      enter: "",
+      leave: "",
+      live: false,
+    }))
 
     const progressNow = () => {
       const height = scroller.clientHeight
@@ -354,13 +328,31 @@ const MusicStage = ({ releases }: { releases: Release[] }) => {
         return null
       }
 
+      // Only the release on screen and the one wiping in change. The rest
+      // stay at 0 or 1, so a scroll frame does not restyle every layer.
       layers.forEach((layer, index) => {
         const offset = progress - index
         const enter = clamp(offset + 1, 0, 1)
         const leave = clamp(offset, 0, 1)
-        layer.style.setProperty("--enter", enter.toFixed(4))
-        layer.style.setProperty("--leave", leave.toFixed(4))
-        layer.toggleAttribute("data-live", enter > 0 && leave < 1)
+        const enterValue =
+          enter === 0 || enter === 1 ? String(enter) : enter.toFixed(3)
+        const leaveValue =
+          leave === 0 || leave === 1 ? String(leave) : leave.toFixed(3)
+        const live = enter > 0 && leave < 1
+        const previous = painted[index]
+
+        if (previous.enter !== enterValue) {
+          previous.enter = enterValue
+          layer.style.setProperty("--enter", enterValue)
+        }
+        if (previous.leave !== leaveValue) {
+          previous.leave = leaveValue
+          layer.style.setProperty("--leave", leaveValue)
+        }
+        if (previous.live !== live) {
+          previous.live = live
+          layer.toggleAttribute("data-live", live)
+        }
       })
 
       return progress
@@ -519,11 +511,10 @@ const MusicStage = ({ releases }: { releases: Release[] }) => {
                   index={index}
                   active={active}
                   flipped={active && scene.flipped}
-                  shownYear={active ? release.year : activeYear}
                   nextBase={
                     releases[Math.min(index + 1, last)].palette.base
                   }
-                  player={Math.abs(index - scene.settled) <= 1}
+                  player={index === scene.settled}
                   playerKey={scene.plays[index] ?? 0}
                   onFlip={() => dispatch({ type: "flip" })}
                 />

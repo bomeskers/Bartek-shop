@@ -106,6 +106,7 @@ export const searchCatalog = async (request: Request, input: Input): Promise<Ucp
     limit,
     offset,
     region_id: resolved.region.id,
+    country_code: resolved.countryCode,
     fields: UCP_PRODUCT_FIELDS,
   })
 
@@ -153,7 +154,12 @@ export const lookupCatalog = async (request: Request, input: Input): Promise<Ucp
   const productIds = Array.from(
     new Set([...ids.filter((id) => id.startsWith("prod_")), ...variantProductIds])
   )
-  const common = { region_id: resolved.region.id, fields: UCP_PRODUCT_FIELDS, limit: MAX_LOOKUP_IDS }
+  const common = {
+    region_id: resolved.region.id,
+    country_code: resolved.countryCode,
+    fields: UCP_PRODUCT_FIELDS,
+    limit: MAX_LOOKUP_IDS,
+  }
 
   const results = await Promise.all([
     productIds.length ? sdk.store.product.list({ ...common, id: productIds }) : null,

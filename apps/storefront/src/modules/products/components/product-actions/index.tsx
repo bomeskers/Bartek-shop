@@ -119,7 +119,7 @@ export default function ProductActions({
       quantity: 1,
       countryCode,
     })
-    notifyCartUpdated()
+    notifyCartUpdated({ openDropdown: true })
 
     setIsAdding(false)
   }

@@ -24,3 +24,21 @@ export const convertToLocale = ({
       }).format(amount)
     : amount.toString()
 }
+
+export const getAmountInclTax = ({
+  amount,
+  isTaxInclusive,
+  itemSubtotal,
+  itemTaxTotal,
+}: {
+  amount: number
+  isTaxInclusive?: boolean | null
+  itemSubtotal?: number | null
+  itemTaxTotal?: number | null
+}) => {
+  if (isTaxInclusive || !itemSubtotal) {
+    return amount
+  }
+
+  return amount * (1 + (itemTaxTotal ?? 0) / itemSubtotal)
+}

@@ -32,6 +32,10 @@ import {
   linkSalesChannelsToStockLocationWorkflow,
 } from "@medusajs/medusa/core-flows"
 import { DEFAULT_REGION_STORE_POLICIES } from "../lib/region-store-policies"
+import {
+  PRODUCT_SHIPPING,
+  STOCK_LOCATION_ADDRESS,
+} from "../lib/product-shipping"
 import fs from "fs"
 import path from "path"
 
@@ -87,17 +91,12 @@ const WORLD = [
 ]
 
 const LOCAL_IMAGES: Record<string, string[]> = {
-  "bartek-sunken-eyes-summertime-7-vinyl": ["sunken-eyes.png"],
-  "bartek-t-shirt-copy": ["tshirt-white.jpg"],
-  "bartek-t-shirt": ["tshirt-black.jpg"],
-  "bartek-lighter": ["lighter.jpg"],
+  "bartek-sunken-eyes-summertime-7-vinyl": ["sunken-eyes.jpg"],
+  "bartek-t-shirt-copy": ["tshirt-white.png"],
+  "bartek-t-shirt": ["tshirt-black.png"],
+  "bartek-lighter": ["lighter.png"],
   "bartek-bartek-12-vinyl": ["vinyl-12.jpg"],
-  "beach-ep-cassette": [
-    "cassette-1.jpg",
-    "cassette-2.jpg",
-    "cassette-3.jpg",
-    "cassette-4.jpg",
-  ],
+  "beach-ep-cassette": ["cassette-1.jpg", "cassette-2.jpg", "cassette-3.jpg"],
 }
 
 const IN_STOCK_QTY = 25
@@ -363,11 +362,7 @@ export default async function importBartek({ container }: ExecArgs) {
         locations: [
           {
             name: "Amsterdam",
-            address: {
-              city: "Amsterdam",
-              country_code: "nl",
-              address_1: "",
-            },
+            address: STOCK_LOCATION_ADDRESS,
           },
         ],
       },
@@ -384,6 +379,15 @@ export default async function importBartek({ container }: ExecArgs) {
       [Modules.STOCK_LOCATION]: { stock_location_id: stockLocationId },
       [Modules.FULFILLMENT]: { fulfillment_provider_id: "manual_manual" },
     })
+    if (process.env.SENDCLOUD_API_KEY && process.env.SENDCLOUD_API_SECRET) {
+      await link.create({
+        [Modules.STOCK_LOCATION]: { stock_location_id: stockLocationId },
+        [Modules.FULFILLMENT]: {
+          fulfillment_provider_id:
+            "sendcloud-fulfillment_sendcloud-fulfillment",
+        },
+      })
+    }
     await linkSalesChannelsToStockLocationWorkflow(container).run({
       input: { id: stockLocationId, add: [salesChannelId] },
     })
@@ -399,12 +403,22 @@ export default async function importBartek({ container }: ExecArgs) {
       entity: "shipping_profile",
       fields: ["id"],
     })
-    const shippingProfile = profiles[0]
-    if (!shippingProfile) {
-      throw new MedusaError(
-        MedusaError.Types.UNEXPECTED_STATE,
-        "Shipping profile is missing"
-      )
+    let shippingProfileId = profiles[0]?.id
+    if (!shippingProfileId) {
+      const createdProfiles = await fulfillment.createShippingProfiles({
+        name: "Default Shipping Profile",
+        type: "default",
+      })
+      const createdProfile = Array.isArray(createdProfiles)
+        ? createdProfiles[0]
+        : createdProfiles
+      if (!createdProfile?.id) {
+        throw new MedusaError(
+          MedusaError.Types.UNEXPECTED_STATE,
+          "Shipping profile was not created"
+        )
+      }
+      shippingProfileId = createdProfile.id
     }
     const zones = [
       {
@@ -469,7 +483,7 @@ export default async function importBartek({ container }: ExecArgs) {
           price_type: "flat" as const,
           provider_id: "manual_manual",
           service_zone_id: serviceZone.id,
-          shipping_profile_id: shippingProfile.id,
+          shipping_profile_id: shippingProfileId,
           type: {
             label: zone.label,
             description: "Tarief is aan te passen in Medusa Admin.",
@@ -491,7 +505,10 @@ export default async function importBartek({ container }: ExecArgs) {
 
   const response = await fetch(WC_PRODUCTS)
   if (!response.ok) {
-    throw new Error(`WooCommerce returned ${response.status}`)
+    throw new MedusaError(
+      MedusaError.Types.UNEXPECTED_STATE,
+      `WooCommerce returned ${response.status}`
+    )
   }
   const wcProducts = (await response.json()) as WcProduct[]
 
@@ -500,6 +517,11 @@ export default async function importBartek({ container }: ExecArgs) {
     fields: ["id", "handle"],
   })
   const existingHandles = new Set(existingProducts.map((product) => product.handle))
+  const { data: shippingProfiles } = await query.graph({
+    entity: "shipping_profile",
+    fields: ["id"],
+  })
+  const shippingProfileId = shippingProfiles[0]?.id
 
   const { data: existingCategories } = await query.graph({
     entity: "product_category",
@@ -588,6 +610,8 @@ export default async function importBartek({ container }: ExecArgs) {
         options: optionsForVariant,
         manage_inventory: true,
         allow_backorder: product.is_on_backorder,
+        weight: PRODUCT_SHIPPING[product.slug]?.weight,
+        origin_country: PRODUCT_SHIPPING[product.slug]?.origin_country,
         prices: [
           {
             amount: Number(product.prices.price) / 100,
@@ -609,6 +633,9 @@ export default async function importBartek({ container }: ExecArgs) {
       options: options.length ? options : undefined,
       variants: builtVariants,
       sales_channels: [{ id: salesChannelId }],
+      weight: PRODUCT_SHIPPING[product.slug]?.weight,
+      origin_country: PRODUCT_SHIPPING[product.slug]?.origin_country,
+      shipping_profile_id: shippingProfileId,
     })
   }
 

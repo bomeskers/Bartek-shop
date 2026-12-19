@@ -13,13 +13,25 @@ const MENU = [
 const LOOP = 11
 const MIDDLE = 5
 const COPIES = Array.from({ length: LOOP }, (_, copy) => copy)
+const WHEEL_GAIN = 0.5
+const FOLLOW = 0.075
+const SETTLE_MS = 120
+
+const sectionPath = (pathname: string) => {
+  if (pathname.includes("/products/") || pathname.endsWith("/products")) {
+    return "/merch"
+  }
+
+  return pathname
+}
 
 const pageIndexFor = (pathname: string) => {
+  const path = sectionPath(pathname)
   const index = MENU.findIndex((item) => {
     return (
-      pathname === item.href ||
-      pathname.endsWith(item.href) ||
-      pathname.includes(`${item.href}/`)
+      path === item.href ||
+      path.endsWith(item.href) ||
+      path.includes(`${item.href}/`)
     )
   })
 
@@ -32,87 +44,77 @@ const SiteMenu = () => {
   const [open, setOpen] = useState(false)
   const [placed, setPlaced] = useState(false)
   const scrollerRef = useRef<HTMLDivElement>(null)
+  const trackRef = useRef<HTMLDivElement>(null)
   const activeRef = useRef(pageIndex)
-  const jumpingRef = useRef(false)
   const frameRef = useRef(0)
-  const snapTimerRef = useRef(0)
+  const settleRef = useRef(0)
   const copyHeightRef = useRef(0)
   const itemHeightRef = useRef(0)
+  const baseYRef = useRef(0)
+  const motionRef = useRef({ current: 0, target: 0 })
+  const reduceRef = useRef(false)
+  const suppressClickRef = useRef(false)
+  const wakeRef = useRef<() => void>(() => {})
+  const dragRef = useRef({ id: -1, lastY: 0, moved: 0, captured: false })
   const markRef = useRef<HTMLDivElement>(null)
 
-  useLayoutEffect(() => {
-    const mark = markRef.current
-    const photo = document.querySelector<HTMLElement>(
-      ".product-page .product-photo"
-    )
-    const stage = document.querySelector<HTMLElement>(
-      ".product-page .product-stage"
-    )
-    if (!mark || !photo || !stage) {
+  const syncMetrics = (scroller: HTMLElement) => {
+    const copy = scroller.querySelector<HTMLElement>("[data-copy='0']")
+    const item = scroller.querySelector<HTMLElement>(".home-menu-item")
+    const copyHeight = copy?.offsetHeight ?? 0
+    const itemHeight = item?.offsetHeight ?? 0
+    if (!copyHeight || !itemHeight) {
+      return false
+    }
+
+    // Step by the real row pitch. offsetHeight rounds, and that drift
+    // walks the centered row off the horse after a few ticks.
+    const stride = copyHeight / MENU.length
+    copyHeightRef.current = copyHeight
+    itemHeightRef.current = stride
+    baseYRef.current =
+      scroller.clientHeight / 2 - (MIDDLE * copyHeight + stride / 2)
+    scroller.style.setProperty("--menu-slot", `${itemHeight}px`)
+    return true
+  }
+
+  const renderedY = (value: number) => {
+    const height = copyHeightRef.current
+    const base = baseYRef.current
+    if (!height) {
+      return value
+    }
+
+    let delta = value - base
+    delta = ((delta % height) + height) % height
+    if (delta > height / 2) {
+      delta -= height
+    }
+    return base + delta
+  }
+
+  const applyMotion = () => {
+    const track = trackRef.current
+    if (!track) {
       return
     }
 
-    const place = () => {
-      if (open) {
-        mark.style.top = ""
-        return
-      }
+    track.style.transform = `translate3d(0, ${renderedY(motionRef.current.current)}px, 0)`
+  }
 
-      const rect = photo.getBoundingClientRect()
-      mark.style.top = `${rect.top + rect.height / 2}px`
+  const centeredY = (index: number) => {
+    return baseYRef.current - index * itemHeightRef.current
+  }
+
+  const snapY = (value: number) => {
+    const item = itemHeightRef.current
+    if (!item) {
+      return value
     }
 
-    place()
-    stage.addEventListener("scroll", place, { passive: true })
-    window.addEventListener("resize", place)
-    return () => {
-      stage.removeEventListener("scroll", place)
-      window.removeEventListener("resize", place)
-      mark.style.top = ""
-    }
-  }, [open])
-
-  useEffect(() => {
-    document.documentElement.classList.toggle("menu-open", open)
-    return () => document.documentElement.classList.remove("menu-open")
-  }, [open])
-
-  useEffect(() => {
-    if (!open) {
-      return
-    }
-
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOpen(false)
-        return
-      }
-
-      const scroller = scrollerRef.current
-      if (!scroller) {
-        return
-      }
-
-      const item = scroller.querySelector<HTMLElement>(".home-menu-item")
-      const step = item?.offsetHeight ?? 0
-      if (!step) {
-        return
-      }
-
-      if (event.key === "ArrowDown") {
-        event.preventDefault()
-        scroller.scrollBy({ top: step, behavior: "smooth" })
-      }
-
-      if (event.key === "ArrowUp") {
-        event.preventDefault()
-        scroller.scrollBy({ top: -step, behavior: "smooth" })
-      }
-    }
-
-    window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
-  }, [open])
+    const index = Math.round((baseYRef.current - value) / item)
+    return baseYRef.current - index * item
+  }
 
   const markCurrent = (index: number) => {
     const scroller = scrollerRef.current
@@ -131,87 +133,59 @@ const SiteMenu = () => {
     })
   }
 
-  const syncMetrics = (scroller: HTMLElement) => {
-    const copy = scroller.querySelector<HTMLElement>("[data-copy='0']")
-    const item = scroller.querySelector<HTMLElement>(".home-menu-item")
-    const copyHeight = copy?.offsetHeight ?? 0
-    const itemHeight = item?.offsetHeight ?? 0
-    if (copyHeight) {
-      copyHeightRef.current = copyHeight
-    }
-    if (itemHeight) {
-      itemHeightRef.current = itemHeight
-      scroller.style.setProperty("--menu-slot", `${itemHeight}px`)
-    }
-  }
-
   const updateActive = () => {
-    const scroller = scrollerRef.current
-    const copyHeight = copyHeightRef.current
-    const itemHeight = itemHeightRef.current
-    if (!scroller || !copyHeight || !itemHeight) {
+    const item = itemHeightRef.current
+    if (!item || !copyHeightRef.current) {
       return
     }
 
-    const center = scroller.scrollTop + scroller.clientHeight / 2
-    const within = ((center % copyHeight) + copyHeight) % copyHeight
-    let index = Math.round((within - itemHeight / 2) / itemHeight)
-    const last = MENU.length - 1
-    if (index < 0) {
-      index = 0
-    }
-    if (index > last) {
-      index = last
-    }
+    const traveled = baseYRef.current - renderedY(motionRef.current.current)
+    let index = Math.round(traveled / item)
+    const count = MENU.length
+    index = ((index % count) + count) % count
     markCurrent(index)
   }
 
-  const loopedTop = (top: number) => {
-    const height = copyHeightRef.current
-    if (!height) {
-      return top
-    }
-
-    return height * MIDDLE + (((top % height) + height) % height)
-  }
-
-  // Keep the loop in the middle copy. The shift is an exact number of copies,
-  // so the same row stays put and a fast flick never runs off the end.
-  const wrapToMiddle = (scroller: HTMLElement) => {
-    const height = copyHeightRef.current
-    if (!height || jumpingRef.current) {
+  useLayoutEffect(() => {
+    const mark = markRef.current
+    const photo = document.querySelector<HTMLElement>(
+      ".product-page .product-photo"
+    )
+    const stage = document.querySelector<HTMLElement>(
+      ".product-page .product-stage"
+    )
+    if (!mark || !photo || !stage) {
       return
     }
 
-    const top = scroller.scrollTop
-    const wrapped = loopedTop(top)
-    if (Math.abs(wrapped - top) < 1) {
-      return
+    const mobileQuery = window.matchMedia("(max-width: 899px)")
+
+    const place = () => {
+      if (open || mobileQuery.matches) {
+        mark.style.top = ""
+        return
+      }
+
+      const rect = photo.getBoundingClientRect()
+      mark.style.top = `${rect.top + rect.height / 2}px`
     }
 
-    jumpingRef.current = true
-    scroller.scrollTop = wrapped
-    jumpingRef.current = false
-  }
-
-  const snapToRow = (scroller: HTMLElement) => {
-    const itemHeight = itemHeightRef.current
-    if (!itemHeight) {
-      return
+    place()
+    stage.addEventListener("scroll", place, { passive: true })
+    window.addEventListener("resize", place)
+    mobileQuery.addEventListener("change", place)
+    return () => {
+      stage.removeEventListener("scroll", place)
+      window.removeEventListener("resize", place)
+      mobileQuery.removeEventListener("change", place)
+      mark.style.top = ""
     }
+  }, [open])
 
-    const center = scroller.scrollTop + scroller.clientHeight / 2
-    const index = Math.round((center - itemHeight / 2) / itemHeight)
-    const snapped = index * itemHeight + itemHeight / 2 - scroller.clientHeight / 2
-    const wrapped = loopedTop(snapped)
-    if (Math.abs(wrapped - scroller.scrollTop) < 1) {
-      return
-    }
-
-    jumpingRef.current = true
-    scroller.scrollTop = wrapped
-    jumpingRef.current = false
-  }
+  useEffect(() => {
+    document.documentElement.classList.toggle("menu-open", open)
+    return () => document.documentElement.classList.remove("menu-open")
+  }, [open])
 
   useLayoutEffect(() => {
     if (!open) {
@@ -220,21 +194,24 @@ const SiteMenu = () => {
     }
 
     const scroller = scrollerRef.current
-    const middle = scroller?.querySelector<HTMLElement>(
-      `[data-copy='${MIDDLE}'] [data-index='${pageIndex}']`
-    )
-    if (!scroller || !middle) {
+    if (!scroller || !syncMetrics(scroller)) {
       return
     }
 
-    syncMetrics(scroller)
-    const scrollerRect = scroller.getBoundingClientRect()
-    const itemRect = middle.getBoundingClientRect()
-    scroller.scrollTop +=
-      itemRect.top + itemRect.height / 2 - (scrollerRect.top + scrollerRect.height / 2)
-    wrapToMiddle(scroller)
+    reduceRef.current = window.matchMedia(
+      "(prefers-reduced-motion: reduce)"
+    ).matches
+    const y = centeredY(pageIndex)
+    const slip = reduceRef.current
+      ? 0
+      : Math.min(42, itemHeightRef.current * 0.28)
+    motionRef.current.target = y
+    motionRef.current.current = y + slip
+    activeRef.current = -1
+    applyMotion()
     updateActive()
     setPlaced(true)
+    wakeRef.current()
   }, [open, pageIndex])
 
   useEffect(() => {
@@ -243,142 +220,228 @@ const SiteMenu = () => {
       return
     }
 
+    const motion = motionRef.current
+
+    const tick = () => {
+      const follow = reduceRef.current ? 1 : FOLLOW
+      const delta = motion.target - motion.current
+      if (Math.abs(delta) < 0.2) {
+        motion.current = motion.target
+        applyMotion()
+        updateActive()
+        frameRef.current = 0
+        return
+      }
+
+      motion.current += delta * follow
+      applyMotion()
+      updateActive()
+      frameRef.current = requestAnimationFrame(tick)
+    }
+
+    const wake = () => {
+      if (frameRef.current) {
+        return
+      }
+      frameRef.current = requestAnimationFrame(tick)
+    }
+
+    wakeRef.current = wake
+
+    const scheduleSettle = () => {
+      window.clearTimeout(settleRef.current)
+      settleRef.current = window.setTimeout(() => {
+        motion.target = snapY(motion.target)
+        wake()
+      }, SETTLE_MS)
+    }
+
     const onWheel = (event: WheelEvent) => {
       if (event.ctrlKey) {
         return
       }
 
-      if (!copyHeightRef.current) {
-        syncMetrics(scroller)
-      }
-
-      const height = copyHeightRef.current
-      if (!height) {
+      const item = itemHeightRef.current
+      if (!item) {
         return
       }
 
       event.preventDefault()
-
       if (Math.abs(event.deltaX) > Math.abs(event.deltaY)) {
         return
       }
 
-      const itemHeight = itemHeightRef.current || height
-      const delta =
-        event.deltaMode === 1
-          ? event.deltaY * itemHeight
-          : event.deltaMode === 2
-            ? event.deltaY * scroller.clientHeight
-            : event.deltaY
+      // Small trackpad ticks accumulate and the row chases them. A mouse
+      // notch is one deliberate step, so it glides a whole row instead of
+      // falling back to the row it just left.
+      if (event.deltaMode === 0 && Math.abs(event.deltaY) < 48) {
+        motion.target -= event.deltaY * WHEEL_GAIN
+      } else if (event.deltaMode === 0) {
+        const steps = Math.max(1, Math.round(Math.abs(event.deltaY) / item))
+        motion.target =
+          snapY(motion.target) - Math.sign(event.deltaY) * steps * item
+      } else if (event.deltaMode === 1) {
+        motion.target = snapY(motion.target) - event.deltaY * item
+      } else {
+        motion.target -= event.deltaY * scroller.clientHeight
+      }
 
-      // Own the gesture. Native momentum can paint past the last copy
-      // before the loop jumps back, which blanks the centered row.
-      scroller.style.scrollSnapType = "none"
-      jumpingRef.current = true
-      scroller.scrollTop = loopedTop(scroller.scrollTop + delta)
-      jumpingRef.current = false
-
-      window.clearTimeout(snapTimerRef.current)
-      snapTimerRef.current = window.setTimeout(() => {
-        if (scrollerRef.current !== scroller) {
-          return
-        }
-        snapToRow(scroller)
-        scroller.style.scrollSnapType = ""
-        updateActive()
-      }, 90)
+      scheduleSettle()
+      wake()
     }
 
-    const onScrollEnd = () => {
-      wrapToMiddle(scroller)
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpen(false)
+        return
+      }
+
+      const item = itemHeightRef.current
+      if (!item) {
+        return
+      }
+
+      if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {
+        return
+      }
+
+      event.preventDefault()
+      window.clearTimeout(settleRef.current)
+      const direction = event.key === "ArrowDown" ? -1 : 1
+      motion.target = snapY(motion.target) + direction * item
+      wake()
+    }
+
+    const endDrag = (event: PointerEvent) => {
+      const drag = dragRef.current
+      if (drag.id !== event.pointerId) {
+        return
+      }
+
+      if (drag.captured) {
+        scroller.releasePointerCapture(event.pointerId)
+      }
+      if (drag.moved > 6) {
+        suppressClickRef.current = true
+      }
+      drag.id = -1
+      drag.captured = false
+      scheduleSettle()
+      wake()
+    }
+
+    const onPointerDown = (event: PointerEvent) => {
+      if (event.button !== 0) {
+        return
+      }
+
+      dragRef.current = {
+        id: event.pointerId,
+        lastY: event.clientY,
+        moved: 0,
+        captured: false,
+      }
+    }
+
+    const onPointerMove = (event: PointerEvent) => {
+      const drag = dragRef.current
+      if (drag.id !== event.pointerId) {
+        return
+      }
+
+      const dy = event.clientY - drag.lastY
+      drag.lastY = event.clientY
+      drag.moved += Math.abs(dy)
+      if (drag.moved < 2) {
+        return
+      }
+
+      if (!drag.captured) {
+        scroller.setPointerCapture(event.pointerId)
+        drag.captured = true
+      }
+
+      window.clearTimeout(settleRef.current)
+      motion.target += dy
+      wake()
+    }
+
+    const onClickCapture = (event: MouseEvent) => {
+      if (!suppressClickRef.current) {
+        return
+      }
+
+      event.preventDefault()
+      event.stopPropagation()
+      suppressClickRef.current = false
+    }
+
+    const measure = () => {
+      const slip = motion.current - motion.target
+      if (!syncMetrics(scroller)) {
+        return
+      }
+
+      const y = centeredY(activeRef.current)
+      motion.target = y
+      motion.current = y + slip
+      applyMotion()
       updateActive()
+      wake()
     }
 
-    let seenWidth = 0
-    let seenHeight = 0
-    const realign = () => {
+    let seenWidth = scroller.clientWidth
+    let seenHeight = scroller.clientHeight
+    const onResize = () => {
       const width = scroller.clientWidth
       const height = scroller.clientHeight
-      if (width === seenWidth && height === seenHeight && copyHeightRef.current) {
+      if (width === seenWidth && height === seenHeight) {
         return
       }
       seenWidth = width
       seenHeight = height
-      copyHeightRef.current = 0
-      itemHeightRef.current = 0
-      syncMetrics(scroller)
-      const target = scroller.querySelector<HTMLElement>(
-        `[data-copy='${MIDDLE}'] [data-index='${activeRef.current}']`
-      )
-      if (!target) {
-        return
-      }
-      const scrollerRect = scroller.getBoundingClientRect()
-      const itemRect = target.getBoundingClientRect()
-      const delta =
-        itemRect.top + itemRect.height / 2 - (scrollerRect.top + scrollerRect.height / 2)
-      if (Math.abs(delta) < 1) {
-        return
-      }
-      jumpingRef.current = true
-      scroller.scrollTop += delta
-      jumpingRef.current = false
-      wrapToMiddle(scroller)
-      updateActive()
+      measure()
     }
 
-    const observer = new ResizeObserver(realign)
+    const observer = new ResizeObserver(onResize)
     observer.observe(scroller)
     document.fonts?.ready.then(() => {
       if (scrollerRef.current === scroller) {
-        realign()
+        measure()
       }
     })
 
-    scroller.addEventListener("wheel", onWheel, { passive: false })
-    scroller.addEventListener("scrollend", onScrollEnd)
+    wake()
+    window.addEventListener("wheel", onWheel, { passive: false, capture: true })
+    window.addEventListener("keydown", onKey)
+    scroller.addEventListener("pointerdown", onPointerDown)
+    scroller.addEventListener("pointermove", onPointerMove)
+    scroller.addEventListener("pointerup", endDrag)
+    scroller.addEventListener("pointercancel", endDrag)
+    scroller.addEventListener("click", onClickCapture, true)
+
     return () => {
       observer.disconnect()
-      scroller.removeEventListener("wheel", onWheel)
-      scroller.removeEventListener("scrollend", onScrollEnd)
-      window.clearTimeout(snapTimerRef.current)
-      scroller.style.scrollSnapType = ""
+      window.removeEventListener("wheel", onWheel, true)
+      window.removeEventListener("keydown", onKey)
+      scroller.removeEventListener("pointerdown", onPointerDown)
+      scroller.removeEventListener("pointermove", onPointerMove)
+      scroller.removeEventListener("pointerup", endDrag)
+      scroller.removeEventListener("pointercancel", endDrag)
+      scroller.removeEventListener("click", onClickCapture, true)
+      window.clearTimeout(settleRef.current)
       if (frameRef.current) {
         cancelAnimationFrame(frameRef.current)
         frameRef.current = 0
       }
+      wakeRef.current = () => {}
     }
   }, [open])
-
-  const onScroll = () => {
-    if (jumpingRef.current) {
-      return
-    }
-
-    const scroller = scrollerRef.current
-    const height = copyHeightRef.current
-    if (scroller && height) {
-      const top = scroller.scrollTop
-      const limit = height * (LOOP - 1)
-      // Touch and keyboard still use native scrolling. Pull back before the blank end.
-      if (top < height || top >= limit) {
-        wrapToMiddle(scroller)
-      }
-    }
-
-    if (frameRef.current) {
-      return
-    }
-    frameRef.current = requestAnimationFrame(() => {
-      frameRef.current = 0
-      updateActive()
-    })
-  }
 
   const mark = (
     <div
       ref={markRef}
-      className="absolute left-0 top-1/2 z-30 flex -translate-y-1/2 items-center pl-1 sm:pl-3"
+      className="home-mark-slot"
     >
       <button
         type="button"
@@ -402,7 +465,7 @@ const SiteMenu = () => {
     <>
       {open && (
         <div
-          className={`home-menu absolute inset-0 z-20 bg-black text-white transition-opacity duration-300 ${
+          className={`home-menu absolute inset-0 z-20 touch-none bg-black text-white transition-opacity duration-300 ${
             placed ? "opacity-100" : "opacity-0"
           }`}
         >
@@ -428,33 +491,34 @@ const SiteMenu = () => {
             ref={scrollerRef}
             id="home-menu"
             className="home-menu-scroll"
-            onScroll={onScroll}
             tabIndex={0}
             aria-label="Menu"
           >
-            {COPIES.map((copy) => (
-              <ul key={copy} data-copy={copy} className="m-0 list-none p-0">
-                {MENU.map((item, index) => (
-                  <li
-                    key={`${copy}-${item.href}`}
-                    data-index={index}
-                    data-copy={copy}
-                    className="home-menu-item"
-                  >
-                    <LocalizedClientLink
-                      href={item.href}
-                      className="home-menu-link font-display block whitespace-nowrap text-[clamp(2.75rem,7.5vw,6.4rem)] uppercase leading-[0.85]"
-                      draggable={false}
-                      aria-current={index === pageIndex ? "true" : undefined}
-                      tabIndex={copy === MIDDLE ? 0 : -1}
-                      onClick={() => setOpen(false)}
+            <div ref={trackRef} className="home-menu-track">
+              {COPIES.map((copy) => (
+                <ul key={copy} data-copy={copy} className="m-0 list-none p-0">
+                  {MENU.map((item, index) => (
+                    <li
+                      key={`${copy}-${item.href}`}
+                      data-index={index}
+                      data-copy={copy}
+                      className="home-menu-item"
                     >
-                      {item.label}
-                    </LocalizedClientLink>
-                  </li>
-                ))}
-              </ul>
-            ))}
+                      <LocalizedClientLink
+                        href={item.href}
+                        className="home-menu-link font-display block whitespace-nowrap text-[clamp(2.75rem,7.5vw,6.4rem)] uppercase leading-[0.85]"
+                        draggable={false}
+                        aria-current={index === pageIndex ? "true" : undefined}
+                        tabIndex={copy === MIDDLE ? 0 : -1}
+                        onClick={() => setOpen(false)}
+                      >
+                        {item.label}
+                      </LocalizedClientLink>
+                    </li>
+                  ))}
+                </ul>
+              ))}
+            </div>
           </div>
         </div>
       )}

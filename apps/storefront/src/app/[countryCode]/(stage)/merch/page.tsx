@@ -4,7 +4,10 @@ import { notFound } from "next/navigation"
 import { listProducts } from "@lib/data/products"
 import { getRegion } from "@lib/data/regions"
 import { getProductPrice } from "@lib/util/get-product-price"
+import { getProductSlides } from "@lib/util/product-images"
 import MerchStage, { MerchCard } from "@modules/merch/components/merch-stage"
+
+export const revalidate = 60
 
 export const metadata: Metadata = {
   title: "Merch",
@@ -39,9 +42,10 @@ export default async function MerchPage(props: {
       {
         id: product.id,
         title: product.title,
+        subtitle: product.subtitle?.trim() || null,
         handle: product.handle,
         price: cheapestPrice?.calculated_price ?? null,
-        image: product.thumbnail || product.images?.[0]?.url || null,
+        images: getProductSlides(product),
       },
     ]
   })

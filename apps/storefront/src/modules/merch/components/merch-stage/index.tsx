@@ -1,15 +1,18 @@
 "use client"
 
+import { ProductSlide } from "@lib/util/product-images"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import SiteMenu from "@modules/layout/components/site-menu"
+import ProductImageSlider from "@modules/products/components/product-image-slider"
 import { useEffect, useRef } from "react"
 
 export type MerchCard = {
   id: string
   title: string
+  subtitle: string | null
   handle: string
   price: string | null
-  image: string | null
+  images: ProductSlide[]
 }
 
 const MerchStage = ({ products }: { products: MerchCard[] }) => {
@@ -58,28 +61,29 @@ const MerchStage = ({ products }: { products: MerchCard[] }) => {
       <div className="merch-window">
         <div ref={railRef} className="merch-rail" aria-label="Merch">
           {products.map((product) => (
-            <LocalizedClientLink
-              key={product.id}
-              href={`/products/${product.handle}`}
-              className="merch-card"
-            >
-              {product.image ? (
-                <img
-                  src={product.image}
-                  alt=""
-                  className="merch-card__image"
-                  draggable={false}
-                />
-              ) : (
-                <span className="merch-card__image" />
-              )}
-              <span className="merch-card__meta">
-                <span className="merch-card__title">{product.title}</span>
+            <article key={product.id} className="merch-card">
+              <ProductImageSlider
+                images={product.images}
+                alt={product.title}
+                href={`/products/${product.handle}`}
+                imageClassName="merch-card__image"
+                className="merch-card__slider"
+              />
+              <LocalizedClientLink
+                href={`/products/${product.handle}`}
+                className="merch-card__meta"
+              >
+                <span className="merch-card__copy">
+                  <span className="merch-card__title">{product.title}</span>
+                  {product.subtitle ? (
+                    <span className="merch-card__subtitle">{product.subtitle}</span>
+                  ) : null}
+                </span>
                 {product.price && (
                   <span className="merch-card__price">{product.price}</span>
                 )}
-              </span>
-            </LocalizedClientLink>
+              </LocalizedClientLink>
+            </article>
           ))}
         </div>
       </div>

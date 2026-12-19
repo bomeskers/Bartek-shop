@@ -24,6 +24,11 @@ export default async function Footer() {
               Terms
             </LocalizedClientLink>
           </li>
+          <li>
+            <LocalizedClientLink href="/privacy" className="hover:text-[#ffd913]">
+              Privacy
+            </LocalizedClientLink>
+          </li>
         </ul>
         <ul className="flex flex-col gap-2 text-sm">
           {Object.entries(ARCHIVES).map(([slug, page]) => (

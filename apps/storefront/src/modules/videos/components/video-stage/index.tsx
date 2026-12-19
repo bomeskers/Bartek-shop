@@ -112,32 +112,103 @@ const Poster = ({ id, className }: { id: string; className: string }) => {
   )
 }
 
+const YOUTUBE_ORIGIN = "https://www.youtube-nocookie.com"
+const PLAYER_FALLBACK_MS = 2500
+
+const readPlayerEvent = (data: unknown) => {
+  if (typeof data === "string") {
+    try {
+      return JSON.parse(data) as { event?: string }
+    } catch {
+      return null
+    }
+  }
+
+  if (data && typeof data === "object" && "event" in data) {
+    return data as { event?: string }
+  }
+
+  return null
+}
+
+const Player = ({ id, title }: { id: string; title: string }) => {
+  const frameRef = useRef<HTMLIFrameElement>(null)
+  const [ready, setReady] = useState(false)
+  // The player mounts only after the scroll settles, which is already in the browser.
+  const pageOrigin = typeof window === "undefined" ? "" : window.location.origin
+
+  useEffect(() => {
+    if (!pageOrigin) {
+      return
+    }
+
+    let frame = 0
+    const reveal = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => setReady(true))
+    }
+
+    const onMessage = (event: MessageEvent) => {
+      if (
+        event.origin !== YOUTUBE_ORIGIN ||
+        event.source !== frameRef.current?.contentWindow
+      ) {
+        return
+      }
+
+      const payload = readPlayerEvent(event.data)
+      if (payload?.event === "onReady" || payload?.event === "initialDelivery") {
+        reveal()
+      }
+    }
+
+    window.addEventListener("message", onMessage)
+    const fallback = window.setTimeout(reveal, PLAYER_FALLBACK_MS)
+
+    return () => {
+      window.removeEventListener("message", onMessage)
+      window.clearTimeout(fallback)
+      cancelAnimationFrame(frame)
+    }
+  }, [pageOrigin])
+
+  const listen = () => {
+    frameRef.current?.contentWindow?.postMessage(
+      JSON.stringify({ event: "listening", id: 1, channel: "widget" }),
+      YOUTUBE_ORIGIN
+    )
+  }
+
+  if (!pageOrigin) {
+    return null
+  }
+
+  return (
+    <iframe
+      ref={frameRef}
+      className="video-frame__player"
+      data-ready={ready ? "" : undefined}
+      title={`${title} player`}
+      src={`${YOUTUBE_ORIGIN}/embed/${id}?rel=0&enablejsapi=1&origin=${encodeURIComponent(pageOrigin)}`}
+      allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+      allowFullScreen
+      referrerPolicy="strict-origin-when-cross-origin"
+      onLoad={listen}
+    />
+  )
+}
+
 const Title = ({ video }: { video: Video }) => {
   const longest = Math.max(...video.lines.map((line) => line.length))
-  const starts = video.lines.map(
-    (_, row) => video.lines.slice(0, row).join("").length
-  )
 
   return (
     <h2
       className="video-title"
       style={vars({ "--len": longest, "--rows": video.lines.length })}
     >
-      <span className="sr-only">{video.title}</span>
       {video.lines.map((line, row) => (
-        <span key={line} className="video-title__line" aria-hidden="true">
-          {Array.from(line).map((char, column) => (
-            <span
-              key={column}
-              className="video-char"
-              style={vars({
-                "--i": starts[row] + column,
-                "--spread": column - (line.length - 1) / 2,
-              })}
-            >
-              <span>{char === " " ? "\u00a0" : char}</span>
-            </span>
-          ))}
+        <span key={`${line}-${row}`} className="video-title__line">
+          {line}
         </span>
       ))}
     </h2>
@@ -180,15 +251,7 @@ const VideoLayer = ({
           <div className="video-frame">
             <Poster id={video.id} className="video-frame__still" />
             {player ? (
-              <iframe
-                key={playerKey}
-                className="video-frame__player"
-                title={`${video.title} player`}
-                src={`https://www.youtube-nocookie.com/embed/${video.id}?rel=0`}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                allowFullScreen
-                referrerPolicy="strict-origin-when-cross-origin"
-              />
+              <Player key={playerKey} id={video.id} title={video.title} />
             ) : null}
           </div>
         </div>

@@ -33,6 +33,7 @@
     "@medusajs/framework": "2.23.2",
     "@medusajs/medusa": "2.23.2",
     "@medusajs/ui": "4.3.0",
+    "@saphes/medusa-sendcloud-plugin": "^0.0.19",
     "@tanstack/react-query": "5.107.1",
     "react-i18next": "18.0.1",
     "react-router-dom": "7.18.5",

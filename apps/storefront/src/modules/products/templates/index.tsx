@@ -32,9 +32,19 @@ const ProductTemplate = ({ product, region }: ProductTemplateProps) => {
           <ProductPhoto product={product} />
         </Suspense>
         <div className="product-details">
-          <h1 className="product-details__title" data-testid="product-title">
-            {product.title}
-          </h1>
+          <div className="product-details__heading">
+            <h1 className="product-details__title" data-testid="product-title">
+              {product.title}
+            </h1>
+            {product.subtitle?.trim() ? (
+              <p
+                className="product-details__subtitle"
+                data-testid="product-subtitle"
+              >
+                {product.subtitle}
+              </p>
+            ) : null}
+          </div>
           <ProductActions product={product} region={region}>
             {product.description ? (
               <p

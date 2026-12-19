@@ -1,0 +1,164 @@
+import {
+  cartPackType,
+  cartWeightGrams,
+  optionMatchesCart,
+} from "../product-shipping"
+
+const item = (handle: string, quantity = 1) => ({
+  quantity,
+  product_handle: handle,
+})
+
+describe("cartPackType", () => {
+  it("uses mailbox for a single t-shirt", () => {
+    expect(cartPackType([item("bartek-t-shirt")])).toBe("mailbox")
+  })
+
+  it("uses mailbox for lighters plus one t-shirt, cassette and 7 inch", () => {
+    expect(
+      cartPackType([
+        item("bartek-lighter", 3),
+        item("bartek-t-shirt-copy"),
+        item("beach-ep-cassette"),
+        item("bartek-sunken-eyes-summertime-7-vinyl"),
+      ])
+    ).toBe("mailbox")
+  })
+
+  it("uses parcel for 12 inch vinyl", () => {
+    expect(cartPackType([item("bartek-bartek-12-vinyl")])).toBe("parcel")
+  })
+
+  it("uses parcel for a t-shirt plus 12 inch vinyl", () => {
+    expect(
+      cartPackType([item("bartek-t-shirt"), item("bartek-bartek-12-vinyl")])
+    ).toBe("parcel")
+  })
+
+  it("uses parcel for two t-shirts", () => {
+    expect(
+      cartPackType([item("bartek-t-shirt"), item("bartek-t-shirt-copy")])
+    ).toBe("parcel")
+  })
+})
+
+describe("optionMatchesCart", () => {
+  it("keeps mailbox options for mailbox carts inside the weight band", () => {
+    expect(
+      optionMatchesCart(
+        { pack_type: "mailbox", min_weight: 101, max_weight: 200 },
+        [item("bartek-t-shirt")]
+      )
+    ).toBe(true)
+  })
+
+  it("hides mailbox options for parcel carts", () => {
+    expect(
+      optionMatchesCart({ pack_type: "mailbox" }, [
+        item("bartek-bartek-12-vinyl"),
+      ])
+    ).toBe(false)
+  })
+
+  it("hides parcel options for mailbox carts", () => {
+    expect(
+      optionMatchesCart({ pack_type: "parcel" }, [item("bartek-lighter")])
+    ).toBe(false)
+  })
+
+  it("hides mailbox bands that do not match cart weight", () => {
+    expect(
+      optionMatchesCart(
+        { pack_type: "mailbox", min_weight: 1, max_weight: 100 },
+        [item("bartek-t-shirt")]
+      )
+    ).toBe(false)
+  })
+
+  it("falls back to parcel options when the country has no mailbox service", () => {
+    expect(
+      optionMatchesCart({ pack_type: "parcel" }, [item("bartek-t-shirt")], "be")
+    ).toBe(true)
+    expect(
+      optionMatchesCart(
+        {
+          pack_type: "mailbox",
+          destination_countries: [{ iso_2: "DE" }],
+        },
+        [item("bartek-t-shirt")],
+        "be"
+      )
+    ).toBe(false)
+  })
+
+  it("falls back to parcel options for US mailbox carts", () => {
+    expect(
+      optionMatchesCart({ pack_type: "parcel" }, [item("bartek-t-shirt")], "us")
+    ).toBe(true)
+    expect(
+      optionMatchesCart(
+        {
+          pack_type: "mailbox",
+          destination_countries: [{ iso_2: "DE" }],
+        },
+        [item("bartek-t-shirt")],
+        "us"
+      )
+    ).toBe(false)
+  })
+
+  it("hides DHL and DPD options", () => {
+    expect(
+      optionMatchesCart(
+        { pack_type: "mailbox", carrier: "dpd" },
+        [item("bartek-t-shirt")],
+        "nl"
+      )
+    ).toBe(false)
+    expect(
+      optionMatchesCart(
+        { pack_type: "parcel", carrier: "dhl" },
+        [item("bartek-bartek-12-vinyl")],
+        "nl"
+      )
+    ).toBe(false)
+    expect(
+      optionMatchesCart(
+        { pack_type: "mailbox", carrier: "postnl" },
+        [item("bartek-t-shirt")],
+        "nl"
+      )
+    ).toBe(true)
+  })
+
+  it("hides parcel options that do not cover the destination country", () => {
+    expect(
+      optionMatchesCart(
+        {
+          pack_type: "parcel",
+          destination_countries: [{ iso_2: "BE" }],
+        },
+        [item("bartek-bartek-12-vinyl")],
+        "de"
+      )
+    ).toBe(false)
+    expect(
+      optionMatchesCart(
+        {
+          pack_type: "parcel",
+          destination_countries: [{ iso_2: "BE" }],
+        },
+        [item("bartek-t-shirt")],
+        "be"
+      )
+    ).toBe(true)
+  })
+})
+
+describe("cartWeightGrams", () => {
+  it("sums catalog weights", () => {
+    expect(
+      cartWeightGrams([item("bartek-t-shirt"), item("bartek-lighter", 2)])
+    ).toBe(206)
+  })
+})

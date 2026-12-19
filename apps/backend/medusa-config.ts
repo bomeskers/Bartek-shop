@@ -1,10 +1,20 @@
+import { createRequire } from "module"
 import { loadEnv, defineConfig } from "@medusajs/framework/utils"
+
+const requireFromDashboard = createRequire(
+  require.resolve("@medusajs/dashboard/package.json")
+)
+const rocketLaunchIcon = requireFromDashboard.resolve(
+  "@medusajs/icons/dist/esm/components/rocket-launch.js"
+)
 
 loadEnv(process.env.NODE_ENV || "development", process.cwd())
 
 const redisUrl = process.env.REDIS_URL
 const stripeKey = process.env.STRIPE_API_KEY
 const s3Bucket = process.env.S3_BUCKET
+const sendcloudKey = process.env.SENDCLOUD_API_KEY
+const sendcloudSecret = process.env.SENDCLOUD_API_SECRET
 
 const redisModules = redisUrl
   ? [
@@ -69,6 +79,54 @@ const paymentModule = stripeKey
     ]
   : []
 
+const sendcloudPlugins = sendcloudKey && sendcloudSecret
+  ? [
+      {
+        resolve: "@saphes/medusa-sendcloud-plugin",
+        options: {
+          apiKey: sendcloudKey,
+          apiSecret: sendcloudSecret,
+          baseUrl:
+            process.env.SENDCLOUD_BASE_URL ||
+            "https://panel.sendcloud.sc/api/v2",
+          partnerId: process.env.SENDCLOUD_PARTNER_ID,
+          defaultCountry: process.env.SENDCLOUD_DEFAULT_COUNTRY || "NL",
+        },
+      },
+    ]
+  : []
+
+const fulfillmentModule = sendcloudKey && sendcloudSecret
+  ? [
+      {
+        resolve: "@medusajs/medusa/fulfillment",
+        dependencies: ["product", "query"],
+        options: {
+          providers: [
+            {
+              resolve: "@medusajs/medusa/fulfillment-manual",
+              id: "manual",
+              options: {},
+            },
+            {
+              resolve: "./src/modules/sendcloud-fulfillment",
+              id: "sendcloud-fulfillment",
+              options: {
+                apiKey: sendcloudKey,
+                apiSecret: sendcloudSecret,
+                baseUrl:
+                  process.env.SENDCLOUD_BASE_URL ||
+                  "https://panel.sendcloud.sc/api/v2",
+                partnerId: process.env.SENDCLOUD_PARTNER_ID,
+                defaultCountry: process.env.SENDCLOUD_DEFAULT_COUNTRY || "NL",
+              },
+            },
+          ],
+        },
+      },
+    ]
+  : []
+
 const fileModule = s3Bucket
   ? [
       {
@@ -117,6 +175,22 @@ module.exports = defineConfig({
   admin: {
     disable: process.env.DISABLE_MEDUSA_ADMIN === "true",
     backendUrl: process.env.MEDUSA_BACKEND_URL,
+    vite: (config) => ({
+      ...config,
+      resolve: {
+        ...config.resolve,
+        alias: {
+          ...(config.resolve?.alias ?? {}),
+          "@medusajs/icons/dist/components/rocket-launch": rocketLaunchIcon,
+        },
+      },
+    }),
   },
-  modules: [...redisModules, ...paymentModule, ...fileModule],
+  plugins: [...sendcloudPlugins],
+  modules: [
+    ...redisModules,
+    ...paymentModule,
+    ...fileModule,
+    ...fulfillmentModule,
+  ],
 })

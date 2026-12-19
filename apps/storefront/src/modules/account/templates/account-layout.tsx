@@ -1,7 +1,5 @@
 import React from "react"
 
-import CommerceShell from "@modules/layout/components/commerce-shell"
-
 import AccountNav from "../components/account-nav"
 import { HttpTypes } from "@medusajs/types"
 
@@ -15,10 +13,10 @@ const AccountLayout: React.FC<AccountLayoutProps> = ({
   children,
 }) => {
   return (
-    <CommerceShell>
+    <>
       {customer ? (
         <div
-          className="grid grid-cols-1 small:grid-cols-[14rem_minmax(0,1fr)] gap-x-12 gap-y-10"
+          className="copy-page grid grid-cols-1 small:grid-cols-[14rem_minmax(0,1fr)] gap-x-12 gap-y-10"
           data-testid="account-page"
         >
           <div>
@@ -27,11 +25,11 @@ const AccountLayout: React.FC<AccountLayoutProps> = ({
           <div className="flex-1">{children}</div>
         </div>
       ) : (
-        <div className="account-login" data-testid="account-page">
+        <div className="account-login copy-page" data-testid="account-page">
           {children}
         </div>
       )}
-    </CommerceShell>
+    </>
   )
 }
 

@@ -5,7 +5,10 @@
  *   pnpm --filter @dtc/backend exec medusa exec ./src/scripts/enable-stripe-providers.ts
  */
 import type { ExecArgs } from "@medusajs/framework/types"
-import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import {
+  ContainerRegistrationKeys,
+  MedusaError,
+} from "@medusajs/framework/utils"
 import { updateRegionsWorkflow } from "@medusajs/medusa/core-flows"
 
 const STRIPE_PROVIDER = "pp_stripe_stripe"
@@ -15,7 +18,10 @@ export default async function enableStripeProviders({ container }: ExecArgs) {
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
 
   if (!process.env.STRIPE_API_KEY) {
-    throw new Error("STRIPE_API_KEY is not set")
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "STRIPE_API_KEY is not set"
+    )
   }
 
   const { data: regions } = await query.graph({

@@ -8,6 +8,22 @@
 
 @font-face {
   font-family: "Obviously";
+  src: url("/fonts/obviously-condensed-italic.otf") format("opentype");
+  font-weight: 400;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Obviously";
+  src: url("/fonts/obviously-condensed-bold-italic.otf") format("opentype");
+  font-weight: 700;
+  font-style: italic;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Obviously";
   src: url("/fonts/obviously-semibold.otf") format("opentype");
   font-weight: 500;
   font-style: normal;
@@ -36,4 +52,49 @@
   font-weight: 800;
   font-style: normal;
   font-display: swap;
+}
+
+@font-face {
+  font-family: "Obviously";
+  src: url("/fonts/libre-franklin-regular.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0021-002B, U+002D, U+002F, U+003A-0040, U+005B-0060, U+007B-009F, U+00A1-00FF, U+2000-206F, U+20A0-20CF;
+}
+
+@font-face {
+  font-family: "Obviously";
+  src: url("/fonts/libre-franklin-semibold.ttf") format("truetype");
+  font-weight: 500;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0021-002B, U+002D, U+002F, U+003A-0040, U+005B-0060, U+007B-009F, U+00A1-00FF, U+2000-206F, U+20A0-20CF;
+}
+
+@font-face {
+  font-family: "Obviously";
+  src: url("/fonts/libre-franklin-semibold.ttf") format("truetype");
+  font-weight: 600;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0021-002B, U+002D, U+002F, U+003A-0040, U+005B-0060, U+007B-009F, U+00A1-00FF, U+2000-206F, U+20A0-20CF;
+}
+
+@font-face {
+  font-family: "Obviously";
+  src: url("/fonts/libre-franklin-bold.ttf") format("truetype");
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0021-002B, U+002D, U+002F, U+003A-0040, U+005B-0060, U+007B-009F, U+00A1-00FF, U+2000-206F, U+20A0-20CF;
+}
+
+@font-face {
+  font-family: "Obviously";
+  src: url("/fonts/libre-franklin-bold.ttf") format("truetype");
+  font-weight: 800;
+  font-style: normal;
+  font-display: swap;
+  unicode-range: U+0021-002B, U+002D, U+002F, U+003A-0040, U+005B-0060, U+007B-009F, U+00A1-00FF, U+2000-206F, U+20A0-20CF;
 }

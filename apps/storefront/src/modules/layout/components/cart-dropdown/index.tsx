@@ -7,7 +7,10 @@ import {
   Transition,
 } from "@headlessui/react"
 import { retrieveCart } from "@lib/data/cart"
-import { CART_UPDATED_EVENT } from "@lib/util/cart-events"
+import {
+  CART_UPDATED_EVENT,
+  CartUpdatedDetail,
+} from "@lib/util/cart-events"
 import { convertToLocale } from "@lib/util/money"
 import { HttpTypes } from "@medusajs/types"
 import { Button } from "@modules/common/components/ui"
@@ -28,8 +31,10 @@ const CartDropdown = ({
   cart?: HttpTypes.StoreCart | null
 }) => {
   // Statically rendered pages can't read the cart cookie, so the cart is loaded in the browser.
-  const [clientCart, setClientCart] = useState<HttpTypes.StoreCart | null>(null)
-  const cartState = serverCart ?? clientCart
+  const [clientCart, setClientCart] = useState<
+    HttpTypes.StoreCart | null | undefined
+  >(undefined)
+  const cartState = clientCart !== undefined ? clientCart : serverCart
   const [activeTimer, setActiveTimer] = useState<NodeJS.Timeout | undefined>(
     undefined
   )
@@ -40,31 +45,15 @@ const CartDropdown = ({
 
   const totalItems = countItems(cartState)
 
-  const subtotal = cartState?.subtotal ?? 0
-  const itemRef = useRef<number>(totalItems || 0)
+  const subtotal = cartState?.item_total ?? 0
+  const itemRef = useRef<number>(countItems(serverCart))
+  const hasLoadedRef = useRef(false)
+  const pathname = usePathname()
+  const pathnameRef = useRef(pathname)
 
   useEffect(() => {
-    if (serverCart) {
-      return
-    }
-
-    let isInitialLoad = true
-    const load = () =>
-      retrieveCart()
-        .then((cart) => {
-          if (isInitialLoad) {
-            // Don't auto-open the dropdown for items that were already in the cart.
-            itemRef.current = countItems(cart)
-            isInitialLoad = false
-          }
-          setClientCart(cart)
-        })
-        .catch(() => {})
-
-    load()
-    window.addEventListener(CART_UPDATED_EVENT, load)
-    return () => window.removeEventListener(CART_UPDATED_EVENT, load)
-  }, [serverCart])
+    pathnameRef.current = pathname
+  }, [pathname])
 
   const timedOpen = () => {
     open()
@@ -82,6 +71,48 @@ const CartDropdown = ({
     open()
   }
 
+  useEffect(() => {
+    let cancelled = false
+
+    const load = (openDropdown = false) =>
+      retrieveCart()
+        .then((cart) => {
+          if (cancelled) {
+            return
+          }
+
+          const nextCount = countItems(cart)
+          const shouldOpen =
+            (openDropdown ||
+              (hasLoadedRef.current && nextCount !== itemRef.current)) &&
+            !pathnameRef.current.includes("/cart")
+
+          itemRef.current = nextCount
+          hasLoadedRef.current = true
+          setClientCart(cart)
+
+          if (shouldOpen) {
+            timedOpen()
+          }
+        })
+        .catch(() => {})
+
+    load()
+
+    const onCartUpdated = (event: Event) => {
+      const detail = (event as CustomEvent<CartUpdatedDetail>).detail
+      load(!!detail?.openDropdown)
+    }
+
+    window.addEventListener(CART_UPDATED_EVENT, onCartUpdated)
+    return () => {
+      cancelled = true
+      window.removeEventListener(CART_UPDATED_EVENT, onCartUpdated)
+    }
+    // timedOpen is recreated each render; the listener should stay mounted.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
   // Clean up the timer when the component unmounts
   useEffect(() => {
     return () => {
@@ -90,16 +121,6 @@ const CartDropdown = ({
       }
     }
   }, [activeTimer])
-
-  const pathname = usePathname()
-
-  // open cart dropdown when modifying the cart items, but only if we're not on the cart page
-  useEffect(() => {
-    if (itemRef.current !== totalItems && !pathname.includes("/cart")) {
-      timedOpen()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [totalItems, itemRef.current])
 
   return (
     <div
@@ -129,7 +150,7 @@ const CartDropdown = ({
         >
           <PopoverPanel
             static
-            className="mini-cart absolute right-0 top-[calc(100%+12px)] hidden w-[26rem] small:block"
+            className="mini-cart absolute right-0 top-[calc(100%+12px)] w-[min(26rem,calc(100vw-1.5rem))]"
             data-testid="nav-cart-dropdown"
           >
             <div className="mini-cart__head">
@@ -164,7 +185,7 @@ const CartDropdown = ({
                           <div className="flex flex-col flex-1">
                             <div className="flex items-start justify-between">
                               <div className="flex flex-col overflow-ellipsis whitespace-nowrap mr-4 w-[180px]">
-                                <h3 className="text-base-regular overflow-hidden text-ellipsis">
+                                <h3 className="mini-cart__item-title overflow-hidden text-ellipsis">
                                   <LocalizedClientLink
                                     href={`/products/${item.product_handle}`}
                                     data-testid="product-link"
@@ -208,7 +229,7 @@ const CartDropdown = ({
                   <div className="flex items-center justify-between">
                     <span className="text-ui-fg-base font-semibold">
                       Subtotal{" "}
-                      <span className="font-normal">(excl. taxes)</span>
+                      <span className="font-normal">(incl. btw)</span>
                     </span>
                     <span
                       className="text-large-semi"
@@ -237,9 +258,9 @@ const CartDropdown = ({
                 <div className="mini-cart__empty">
                   <span>Your shopping bag is empty.</span>
                   <div>
-                    <LocalizedClientLink href="/store">
+                    <LocalizedClientLink href="/merch">
                       <>
-                        <span className="sr-only">Go to all products page</span>
+                        <span className="sr-only">Go to merch page</span>
                         <Button onClick={close}>Explore products</Button>
                       </>
                     </LocalizedClientLink>
