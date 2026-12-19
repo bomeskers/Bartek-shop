@@ -4,9 +4,8 @@ import { notFound } from "next/navigation"
 import { ARCHIVES } from "@lib/content/bartek"
 import BandPage from "@modules/band/band-page"
 
-export function generateStaticParams() {
-  return Object.keys(ARCHIVES).map((slug) => ({ slug }))
-}
+// The commerce layout reads the cart cookie, so these pages cannot be static.
+export const dynamic = "force-dynamic"
 
 export async function generateMetadata(props: {
   params: Promise<{ slug: string }>
