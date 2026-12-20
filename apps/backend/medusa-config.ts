@@ -15,6 +15,14 @@ const stripeKey = process.env.STRIPE_API_KEY
 const s3Bucket = process.env.S3_BUCKET
 const sendcloudKey = process.env.SENDCLOUD_API_KEY
 const sendcloudSecret = process.env.SENDCLOUD_API_SECRET
+const resendKey = process.env.RESEND_API_KEY
+const resendFrom = process.env.RESEND_FROM_EMAIL
+
+if (process.env.NODE_ENV === "production" && !resendKey) {
+  console.error(
+    "RESEND_API_KEY is missing. Shop emails will not be sent until it is set."
+  )
+}
 
 const redisModules = redisUrl
   ? [
@@ -127,6 +135,44 @@ const fulfillmentModule = sendcloudKey && sendcloudSecret
     ]
   : []
 
+const notificationModule = [
+  {
+    resolve: "@medusajs/medusa/notification",
+    options: {
+      providers: [
+        ...(resendKey
+          ? [
+              {
+                resolve: "./src/modules/resend",
+                id: "resend",
+                options: {
+                  channels: ["email"],
+                  api_key: resendKey,
+                  from: resendFrom || "BARTEK <beth.t@example.com>",
+                },
+              },
+            ]
+          : [
+              {
+                resolve: "@medusajs/medusa/notification-local",
+                id: "local-email",
+                options: {
+                  channels: ["email"],
+                },
+              },
+            ]),
+        {
+          resolve: "@medusajs/medusa/notification-local",
+          id: "local",
+          options: {
+            channels: ["feed"],
+          },
+        },
+      ],
+    },
+  },
+]
+
 const fileModule = s3Bucket
   ? [
       {
@@ -170,11 +216,20 @@ module.exports = defineConfig({
       authCors: process.env.AUTH_CORS!,
       jwtSecret: process.env.JWT_SECRET,
       cookieSecret: process.env.COOKIE_SECRET,
+      authVerificationsPerActor: {
+        customer: [
+          {
+            entity_type: "email",
+            auth_provider: "emailpass",
+          },
+        ],
+      },
     },
   },
   admin: {
     disable: process.env.DISABLE_MEDUSA_ADMIN === "true",
     backendUrl: process.env.MEDUSA_BACKEND_URL,
+    storefrontUrl: process.env.STOREFRONT_URL,
     vite: (config) => ({
       ...config,
       resolve: {
@@ -190,6 +245,7 @@ module.exports = defineConfig({
   modules: [
     ...redisModules,
     ...paymentModule,
+    ...notificationModule,
     ...fileModule,
     ...fulfillmentModule,
   ],

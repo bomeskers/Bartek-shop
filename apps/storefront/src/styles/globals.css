@@ -933,7 +933,7 @@ html.menu-open .header-tools__cart:hover {
 }
 
 .product-price__amount {
-  font-size: clamp(1.35rem, 1.8vw, 1.7rem);
+  font-size: clamp(1.2rem, 1.55vw, 1.45rem);
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.03em;
@@ -942,7 +942,7 @@ html.menu-open .header-tools__cart:hover {
 .product-price--hero .product-price__amount {
   margin: -0.42em 0;
   padding-block: 0.42em;
-  font-size: clamp(2.7rem, 4.6vw, 5rem);
+  font-size: clamp(2.2rem, 3.6vw, 3.85rem);
   font-weight: 700;
   line-height: 0.88;
   letter-spacing: -0.02em;
@@ -1551,7 +1551,7 @@ html.menu-open .header-tools__cart:hover {
   }
 
   .product-price--hero .product-price__amount {
-    font-size: clamp(2.15rem, 9vw, 3.15rem);
+    font-size: clamp(1.8rem, 7.2vw, 2.5rem);
   }
 
   .product-details__subtitle {

@@ -1,6 +1,11 @@
 import crypto from "crypto"
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import {
+  applyShipmentTracking,
+  extractTracking,
+  findShipmentForParcel,
+} from "../../../lib/sendcloud-tracking"
 
 export const AUTHENTICATE = false
 
@@ -18,9 +23,32 @@ const STATUS_MAP: Record<number, string> = {
 }
 
 type SendCloudShipmentService = {
-  listShipments: (
-    filters: { sendcloud_id: string }
-  ) => Promise<Array<{ id: string; status: string }>>
+  listShipments: (filters?: Record<string, unknown>) => Promise<
+    Array<{
+      id: string
+      status: string
+      order_id: string
+      sendcloud_id?: string | null
+      tracking_number?: string | null
+      tracking_url?: string | null
+      carrier?: string | null
+      created_at?: string | Date | null
+    }>
+  >
+  getShipmentByOrderId: (
+    orderId: string
+  ) => Promise<
+    Array<{
+      id: string
+      status: string
+      order_id: string
+      sendcloud_id?: string | null
+      tracking_number?: string | null
+      tracking_url?: string | null
+      carrier?: string | null
+      created_at?: string | Date | null
+    }>
+  >
   updateShipmentStatus: (
     id: string,
     status: string,
@@ -80,6 +108,8 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       id?: number | string
       tracking_number?: string
       tracking_url?: string
+      order_number?: string
+      external_reference?: string
       carrier?: { name?: string }
       status?: { id?: number; message?: string }
     }
@@ -97,10 +127,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
 
   try {
     const sendcloud = req.scope.resolve("sendcloud") as SendCloudShipmentService
-    const shipments = await sendcloud.listShipments({
-      sendcloud_id: String(payload.parcel.id),
-    })
-    const shipment = shipments[0]
+    const shipment = await findShipmentForParcel(sendcloud, payload.parcel)
     if (!shipment) {
       logger.warn(
         `Sendcloud webhook shipment not found: ${payload.parcel.id}`
@@ -111,13 +138,19 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
 
     const statusId = payload.parcel.status?.id ?? 0
     const newStatus = STATUS_MAP[statusId] || "unknown"
-    await sendcloud.updateShipmentStatus(shipment.id, newStatus, {
-      tracking_number: payload.parcel.tracking_number,
-      tracking_url: payload.parcel.tracking_url,
-      carrier: payload.parcel.carrier?.name,
-      sendcloud_response: payload.parcel,
-      ...(newStatus === "delivered" ? { delivered_at: new Date() } : {}),
-    })
+    const tracking = extractTracking(payload)
+    await applyShipmentTracking(
+      req.scope,
+      shipment,
+      {
+        tracking_number:
+          tracking.tracking_number || payload.parcel.tracking_number || null,
+        tracking_url: tracking.tracking_url || payload.parcel.tracking_url || null,
+        carrier: tracking.carrier || payload.parcel.carrier?.name || null,
+        parcel_id: String(payload.parcel.id),
+      },
+      newStatus
+    )
 
     res.status(200).json({ message: "Webhook processed successfully" })
   } catch (error) {

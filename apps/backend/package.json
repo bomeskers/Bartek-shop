@@ -33,10 +33,13 @@
     "@medusajs/framework": "2.23.2",
     "@medusajs/medusa": "2.23.2",
     "@medusajs/ui": "4.3.0",
+    "@react-email/render": "^2.3.2",
     "@saphes/medusa-sendcloud-plugin": "^0.0.19",
     "@tanstack/react-query": "5.107.1",
+    "react-email": "^6.11.21",
     "react-i18next": "18.0.1",
     "react-router-dom": "7.18.5",
+    "resend": "^6.50.0",
     "zod": "4.6.7"
   },
   "devDependencies": {

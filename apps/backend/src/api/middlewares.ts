@@ -1,4 +1,8 @@
-import { configureStoreSearch, defineMiddlewares } from "@medusajs/framework/http"
+import {
+  allowFields,
+  configureStoreSearch,
+  defineMiddlewares,
+} from "@medusajs/framework/http"
 import {
   filterStoreShippingOptions,
   validateCartShippingMethod,
@@ -33,6 +37,20 @@ export default defineMiddlewares({
       method: ["POST"],
       matcher: "/store/carts/:id/shipping-methods",
       middlewares: [validateCartShippingMethod],
+    },
+    {
+      matcher: "/store/orders/:id",
+      middlewares: [
+        allowFields(
+          "fulfillments",
+          "fulfillments.id",
+          "fulfillments.data",
+          "fulfillments.shipped_at",
+          "fulfillments.labels",
+          "fulfillments.labels.tracking_number",
+          "fulfillments.labels.tracking_url"
+        ),
+      ],
     },
   ],
 })

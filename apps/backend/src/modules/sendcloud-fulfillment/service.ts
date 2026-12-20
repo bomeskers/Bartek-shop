@@ -6,6 +6,7 @@ import {
   type PackItem,
   type ShippingOptionPackData,
 } from "../../lib/product-shipping"
+import { withoutCustomerEmail } from "../../lib/sendcloud-email"
 
 const requirePlugin = createRequire(path.join(process.cwd(), "package.json"))
 const pluginProviderPath = requirePlugin.resolve(
@@ -195,7 +196,6 @@ const createIncomingOrder = async (
           postal_code: parcelData.postal_code,
           city: parcelData.city,
           country_code: parcelData.country,
-          email: parcelData.email,
           phone_number: parcelData.telephone,
         },
         shipping_details: {
@@ -316,13 +316,14 @@ class SendcloudFulfillmentService extends PluginService {
     const cancelParcel = api.cancelParcel.bind(api)
 
     api.createParcel = async (parcelData) => {
+      const payload = withoutCustomerEmail(parcelData)
       try {
-        return await createParcel(parcelData)
+        return await createParcel(payload)
       } catch (error) {
         if (!isClosedV2Parcels(error)) {
           throw error
         }
-        return createIncomingOrder(api, parcelData as ParcelData)
+        return createIncomingOrder(api, payload as ParcelData)
       }
     }
 
