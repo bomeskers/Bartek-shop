@@ -30,7 +30,7 @@ export const ShippingSummary = ({
 }) => (
   <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
     <dt className="text-ui-fg-subtle">Shipping rate</dt>
-    <dd>Calculated at checkout</dd>
+    <dd>Shown at checkout</dd>
     <dt className="text-ui-fg-subtle">Processing time</dt>
     <dd>{formatDayRange(policies.handlingDays)} business days</dd>
     <dt className="text-ui-fg-subtle">Delivery time</dt>

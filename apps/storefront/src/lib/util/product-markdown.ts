@@ -26,7 +26,7 @@ export const renderProductMarkdown = ({
 
   const policyLines = policies
     ? `
-- Shipping: calculated at checkout, ships in ${formatDayRange(policies.handlingDays)} business days, delivery ${formatDayRange(policies.transitDays)} business days
+- Shipping: shown at checkout, ships in ${formatDayRange(policies.handlingDays)} business days, delivery ${formatDayRange(policies.transitDays)} business days
 - Returns: within ${policies.returnWindowDays} days of delivery, ${
         policies.freeReturns ? "free return shipping" : "return shipping paid by the customer"
       }`

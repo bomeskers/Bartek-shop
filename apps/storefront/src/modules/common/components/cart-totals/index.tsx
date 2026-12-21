@@ -13,9 +13,10 @@ type CartTotalsProps = {
     shipping_total?: number | null
     discount_total?: number | null
   }
+  shippingLabel?: string
 }
 
-const CartTotals: React.FC<CartTotalsProps> = ({ totals }) => {
+const CartTotals: React.FC<CartTotalsProps> = ({ totals, shippingLabel }) => {
   const {
     currency_code,
     total,
@@ -24,6 +25,7 @@ const CartTotals: React.FC<CartTotalsProps> = ({ totals }) => {
     shipping_total,
     discount_total,
   } = totals
+  const displayTotal = shippingLabel ? item_total ?? 0 : total ?? 0
 
   return (
     <div className="cart-totals">
@@ -37,7 +39,8 @@ const CartTotals: React.FC<CartTotalsProps> = ({ totals }) => {
         <div className="flex items-center justify-between">
           <span>Shipping</span>
           <span data-testid="cart-shipping" data-value={shipping_total || 0}>
-            {convertToLocale({ amount: shipping_total ?? 0, currency_code })}
+            {shippingLabel ??
+              convertToLocale({ amount: shipping_total ?? 0, currency_code })}
           </span>
         </div>
         {!!discount_total && (
@@ -69,9 +72,9 @@ const CartTotals: React.FC<CartTotalsProps> = ({ totals }) => {
         <span
           className="txt-xlarge-plus"
           data-testid="cart-total"
-          data-value={total || 0}
+          data-value={displayTotal || 0}
         >
-          {convertToLocale({ amount: total ?? 0, currency_code })}
+          {convertToLocale({ amount: displayTotal, currency_code })}
         </span>
       </div>
       <Divider />

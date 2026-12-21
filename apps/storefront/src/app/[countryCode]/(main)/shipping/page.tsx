@@ -12,7 +12,7 @@ export const revalidate = 60
 
 export const metadata: Metadata = {
   title: "Shipping information",
-  description: "Shipping is calculated at checkout. Delivery times are listed here.",
+  description: "Shipping rates are shown at checkout. Delivery times are listed here.",
 }
 
 export default async function ShippingPage(props: {
@@ -26,8 +26,8 @@ export default async function ShippingPage(props: {
       {current ? (
         <>
           <p>
-            Orders to {countryCode.toUpperCase()} ship with live carrier rates
-            calculated at checkout, plus the following delivery times.
+            Orders to {countryCode.toUpperCase()} ship with fixed rates shown at
+            checkout, plus the following delivery times.
           </p>
           <ShippingSummary policies={current} currencyCode={currencyCode} />
           <p className="text-ui-fg-subtle">

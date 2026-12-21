@@ -70,6 +70,9 @@ const INTERNATIONAL_MAILBOX_COUNTRIES = new Set(
   )
 )
 
+// Sendcloud returns no mailbox rate for these shop destinations.
+const MAILBOX_UNSUPPORTED_COUNTRIES = new Set(["BE", "US"])
+
 const itemHandle = (item: PackItem) =>
   item.product_handle ??
   item.product?.handle ??
@@ -164,6 +167,9 @@ export const countrySupportsMailbox = (countryCode?: string | null) => {
   const code = countryCode?.toUpperCase()
   if (!code) {
     return true
+  }
+  if (MAILBOX_UNSUPPORTED_COUNTRIES.has(code)) {
+    return false
   }
   return code === "NL" || INTERNATIONAL_MAILBOX_COUNTRIES.has(code)
 }

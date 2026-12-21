@@ -1,6 +1,7 @@
 import {
   cartPackType,
   cartWeightGrams,
+  countrySupportsMailbox,
   optionMatchesCart,
 } from "../product-shipping"
 
@@ -73,6 +74,13 @@ describe("optionMatchesCart", () => {
         [item("bartek-t-shirt")]
       )
     ).toBe(false)
+  })
+
+  it("does not offer mailbox shipping to Belgium or the United States", () => {
+    expect(countrySupportsMailbox("be")).toBe(false)
+    expect(countrySupportsMailbox("us")).toBe(false)
+    expect(countrySupportsMailbox("nl")).toBe(true)
+    expect(countrySupportsMailbox("de")).toBe(true)
   })
 
   it("falls back to parcel options when the country has no mailbox service", () => {

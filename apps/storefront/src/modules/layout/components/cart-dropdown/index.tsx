@@ -6,7 +6,7 @@ import {
   PopoverPanel,
   Transition,
 } from "@headlessui/react"
-import { retrieveCart } from "@lib/data/cart"
+import { retrieveHeaderCart } from "@lib/data/cart"
 import {
   CART_UPDATED_EVENT,
   CartUpdatedDetail,
@@ -75,7 +75,7 @@ const CartDropdown = ({
     let cancelled = false
 
     const load = (openDropdown = false) =>
-      retrieveCart()
+      retrieveHeaderCart()
         .then((cart) => {
           if (cancelled) {
             return

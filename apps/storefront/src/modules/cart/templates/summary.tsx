@@ -34,7 +34,7 @@ const Summary = ({ cart }: SummaryProps) => {
         <DiscountCode cart={cart} />
       </div>
       <Divider />
-      <CartTotals totals={cart} />
+      <CartTotals totals={cart} shippingLabel="Calculated at checkout" />
       <LocalizedClientLink
         href={"/checkout?step=" + step}
         data-testid="checkout-button"

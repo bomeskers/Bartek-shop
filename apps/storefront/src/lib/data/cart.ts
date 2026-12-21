@@ -5,6 +5,7 @@ import medusaError from "@lib/util/medusa-error"
 import { HttpTypes } from "@medusajs/types"
 import { revalidateTag } from "next/cache"
 import { redirect } from "next/navigation"
+import { cache } from "react"
 import {
   getAuthHeaders,
   getCacheOptions,
@@ -21,7 +22,7 @@ import { getLocale } from "./locale-actions"
  * @param cartId - optional - The ID of the cart to retrieve.
  * @returns The cart object if found, or null if not found.
  */
-export async function retrieveCart(cartId?: string, fields?: string) {
+const retrieveCartCached = cache(async (cartId?: string, fields?: string) => {
   const id = cartId || (await getCartId())
   fields ??=
     "*items, *region, *items.product, *items.variant, *items.thumbnail, *items.metadata, +items.total, +items.original_total, +item_total, +item_subtotal, +item_tax_total, +shipping_total, +tax_total, +discount_total, +total, *promotions, +shipping_methods.name, +shipping_methods.amount, +shipping_methods.total, +shipping_methods.is_tax_inclusive"
@@ -52,6 +53,17 @@ export async function retrieveCart(cartId?: string, fields?: string) {
     })
     .then(({ cart }: { cart: HttpTypes.StoreCart }) => cart)
     .catch(() => null)
+})
+
+export async function retrieveCart(cartId?: string, fields?: string) {
+  return retrieveCartCached(cartId, fields)
+}
+
+const HEADER_CART_FIELDS =
+  "id,customer_id,currency_code,item_total,*items,*items.variant,items.thumbnail,items.product_handle,items.title,items.quantity,items.created_at,+items.total,+items.original_total"
+
+export async function retrieveHeaderCart() {
+  return retrieveCartCached(undefined, HEADER_CART_FIELDS)
 }
 
 export async function getOrSetCart(countryCode: string) {

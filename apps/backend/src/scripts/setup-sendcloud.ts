@@ -1,6 +1,7 @@
 /**
- * Idempotent Sendcloud setup: stock location, product weights, calculated
- * home-delivery and mailbox options, and hiding the old manual storefront rates.
+ * Idempotent Sendcloud setup: stock location, product weights, flat
+ * home-delivery and mailbox options priced from Sendcloud, and hiding the old
+ * manual storefront rates.
  *
  *   pnpm --filter @dtc/backend exec medusa exec ./src/scripts/setup-sendcloud.ts
  */
@@ -22,6 +23,12 @@ import {
   STOCK_LOCATION_ADDRESS,
   type PackType,
 } from "../lib/product-shipping"
+import {
+  fetchSendcloudPrice,
+  mailboxQuoteWeightGrams,
+  mapWithConcurrency,
+  resolveSendcloudPricingContext,
+} from "../lib/sendcloud-prices"
 import { ensureZeroShippingTax } from "../lib/shipping-tax"
 
 const SENDCLOUD_PROVIDER_ID = "sendcloud-fulfillment_sendcloud-fulfillment"
@@ -88,16 +95,12 @@ const kgToGrams = (value: string | number | null | undefined) => {
   return Number.isFinite(amount) ? Math.round(amount * 1000) : undefined
 }
 
-const optionTypeCode = (methodId: number, zoneName: string) =>
-  `sendcloud-${methodId}-${zoneName.toLowerCase()}`
-
-const optionMethodId = (data: unknown) => {
-  if (!data || typeof data !== "object" || !("id" in data)) {
-    return null
-  }
-  const id = (data as { id?: unknown }).id
-  return id == null || id === "" ? null : String(id)
-}
+const optionTypeCode = (
+  methodId: number,
+  zoneName: string,
+  countryCode: string
+) =>
+  `sendcloud-${methodId}-${zoneName.toLowerCase()}-${countryCode.toLowerCase()}`
 
 const optionData = (
   method: SendcloudMethod,
@@ -127,6 +130,40 @@ const optionData = (
   return data
 }
 
+const countryOptionData = (
+  method: SendcloudMethod,
+  packType: PackType,
+  countryCode: string
+) => ({
+  ...optionData(method, packType),
+  destination_countries: [{ iso_2: countryCode.toUpperCase() }],
+})
+
+const methodCountries = (method: SendcloudMethod) =>
+  (method.countries ?? []).flatMap((country) =>
+    country.iso_2 ? [country.iso_2.toUpperCase()] : []
+  )
+
+const zoneCountries = (zone: {
+  geo_zones?: Array<{ country_code?: string | null }> | null
+}) =>
+  (zone.geo_zones ?? []).flatMap((geoZone) =>
+    geoZone.country_code ? [geoZone.country_code.toUpperCase()] : []
+  )
+
+const optionCountries = (
+  method: SendcloudMethod,
+  zone: { geo_zones?: Array<{ country_code?: string | null }> | null }
+) => {
+  const allowed = new Set(methodCountries(method))
+  return zoneCountries(zone).filter((country) => allowed.has(country))
+}
+
+const quoteWeightGrams = (method: SendcloudMethod, packType: PackType) =>
+  packType === "mailbox"
+    ? mailboxQuoteWeightGrams(method.min_weight, method.max_weight)
+    : 194
+
 const storefrontRules = (enabled: boolean) => [
   {
     attribute: "enabled_in_store",
@@ -143,12 +180,6 @@ const optionEnabledInStore = (option: {
     (rule) =>
       rule.attribute === "enabled_in_store" && String(rule.value) === "true"
   ) ?? false
-
-const allowedMethodIds = (zoneName: string) =>
-  new Set([
-    ...(PARCEL_METHODS[zoneName] ?? []),
-    ...(MAILBOX_METHODS[zoneName] ?? []),
-  ])
 
 export default async function setupSendcloud({ container }: ExecArgs) {
   const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
@@ -274,14 +305,24 @@ export default async function setupSendcloud({ container }: ExecArgs) {
 
   const { data: serviceZones } = await query.graph({
     entity: "service_zone",
-    fields: ["id", "name"],
+    fields: ["id", "name", "geo_zones.country_code"],
   })
 
-  const buildCreates = (
+  const pricingContext = await resolveSendcloudPricingContext()
+  const countryQuotes: Array<{
+    zoneName: string
+    zoneId: string
+    method: SendcloudMethod
+    packType: PackType
+    country: string
+    amount: number
+  }> = []
+
+  const collectQuotes = async (
     zoneMethods: Record<string, number[]>,
     packType: PackType
-  ) =>
-    Object.entries(zoneMethods).flatMap(([zoneName, methodIds]) => {
+  ) => {
+    for (const [zoneName, methodIds] of Object.entries(zoneMethods)) {
       const zone = serviceZones.find((candidate) => candidate.name === zoneName)
       if (!zone?.id) {
         throw new MedusaError(
@@ -289,62 +330,99 @@ export default async function setupSendcloud({ container }: ExecArgs) {
           `Service zone ${zoneName} was not found`
         )
       }
-
-      return methodIds.flatMap((methodId) => {
+      for (const methodId of methodIds) {
         const method = methodsById.get(methodId)
         if (!method) {
           logger.warn(`Sendcloud method ${methodId} is not available`)
-          return []
+          continue
         }
         if (method.service_point_input === "required") {
-          return []
+          continue
         }
-        const name = `${method.name} (${zoneName})`
-        const typeCode = optionTypeCode(methodId, zoneName)
-        const alreadyExists = shippingOptions.some((option) => {
-          if (option.provider_id !== SENDCLOUD_PROVIDER_ID) {
-            return false
-          }
-          const sameZone =
-            option.service_zone_id === zone.id ||
-            option.service_zone?.name === zoneName
-          if (!sameZone) {
-            return false
-          }
-          if (optionMethodId(option.data) === String(methodId)) {
-            return true
-          }
-          return option.type?.code === typeCode
+        const countries = optionCountries(method, zone)
+        const grams = quoteWeightGrams(method, packType)
+        const quotes = await mapWithConcurrency(countries, 6, async (country) => {
+          const amount = await fetchSendcloudPrice({
+            methodId: method.id,
+            toCountry: country,
+            grams,
+            ...pricingContext,
+          })
+          return { country, amount }
         })
-        if (alreadyExists) {
-          return []
+        const priced = quotes.flatMap((quote) =>
+          quote.amount == null ? [] : [{ ...quote, amount: quote.amount }]
+        )
+        if (!priced.length) {
+          throw new MedusaError(
+            MedusaError.Types.UNEXPECTED_STATE,
+            `Sendcloud returned no prices for method ${method.id} in ${zoneName}`
+          )
         }
-        return [
-          {
-            name,
-            price_type: "calculated" as const,
-            provider_id: SENDCLOUD_PROVIDER_ID,
-            service_zone_id: zone.id,
-            shipping_profile_id: shippingProfileId,
-            data: optionData(method, packType),
-            type: {
-              label: method.name,
-              description:
-                packType === "mailbox"
-                  ? "Brievenbus via Sendcloud."
-                  : "Live tarief via Sendcloud.",
-              code: typeCode,
-            },
-            rules: storefrontRules(true),
-          },
-        ]
-      })
-    })
+        if (packType === "parcel" && priced.length !== countries.length) {
+          const missing = countries.filter(
+            (country) => !priced.some((quote) => quote.country === country)
+          )
+          throw new MedusaError(
+            MedusaError.Types.UNEXPECTED_STATE,
+            `Sendcloud parcel prices missing for method ${method.id}: ${missing.join(", ")}`
+          )
+        }
+        logger.info(
+          `Quoted ${priced.length} ${packType} prices for method ${method.id} (${zoneName})`
+        )
+        for (const quote of priced) {
+          countryQuotes.push({
+            zoneName,
+            zoneId: zone.id,
+            method,
+            packType,
+            country: quote.country,
+            amount: quote.amount,
+          })
+        }
+      }
+    }
+  }
 
-  const toCreate = [
-    ...buildCreates(PARCEL_METHODS, "parcel"),
-    ...buildCreates(MAILBOX_METHODS, "mailbox"),
-  ]
+  await collectQuotes(PARCEL_METHODS, "parcel")
+  await collectQuotes(MAILBOX_METHODS, "mailbox")
+
+  const toCreate = countryQuotes.flatMap((quote) => {
+    const typeCode = optionTypeCode(
+      quote.method.id,
+      quote.zoneName,
+      quote.country
+    )
+    const alreadyExists = shippingOptions.some(
+      (option) =>
+        option.provider_id === SENDCLOUD_PROVIDER_ID &&
+        option.type?.code === typeCode
+    )
+    if (alreadyExists) {
+      return []
+    }
+    return [
+      {
+        name: `${quote.method.name} (${quote.country})`,
+        price_type: "flat" as const,
+        provider_id: SENDCLOUD_PROVIDER_ID,
+        service_zone_id: quote.zoneId,
+        shipping_profile_id: shippingProfileId,
+        data: countryOptionData(quote.method, quote.packType, quote.country),
+        prices: [{ currency_code: "eur", amount: quote.amount }],
+        type: {
+          label: quote.method.name,
+          description:
+            quote.packType === "mailbox"
+              ? "Brievenbus via Sendcloud."
+              : "Vast tarief via Sendcloud.",
+          code: typeCode,
+        },
+        rules: storefrontRules(true),
+      },
+    ]
+  })
 
   if (toCreate.length) {
     await createShippingOptionsWorkflow(container).run({
@@ -357,6 +435,7 @@ export default async function setupSendcloud({ container }: ExecArgs) {
     fields: [
       "id",
       "name",
+      "price_type",
       "provider_id",
       "service_zone_id",
       "service_zone.name",
@@ -370,38 +449,29 @@ export default async function setupSendcloud({ container }: ExecArgs) {
   const sendcloudOptions = currentOptions.filter(
     (option) => option.provider_id === SENDCLOUD_PROVIDER_ID
   )
+  const quotesByCode = new Map(
+    countryQuotes.map((quote) => [
+      optionTypeCode(quote.method.id, quote.zoneName, quote.country),
+      quote,
+    ])
+  )
   const optionUpdates = sendcloudOptions.flatMap((option) => {
-    const zoneName = option.service_zone?.name
-    const current = (option.data ?? {}) as Record<string, unknown>
-    const methodId = Number(current.id)
-    const method = methodsById.get(methodId)
-    if (!zoneName || !method) {
+    const quote = option.type?.code
+      ? quotesByCode.get(option.type.code)
+      : undefined
+    if (!quote) {
       return []
     }
-    const packType: PackType | null = MAILBOX_METHODS[zoneName]?.includes(
-      methodId
-    )
-      ? "mailbox"
-      : PARCEL_METHODS[zoneName]?.includes(methodId)
-        ? "parcel"
-        : null
-    if (!packType) {
-      return []
-    }
-    const nextData = {
-      ...current,
-      ...optionData(method, packType),
-    }
-    if (
-      current.pack_type === nextData.pack_type &&
-      current.min_weight === nextData.min_weight &&
-      current.max_weight === nextData.max_weight &&
-      JSON.stringify(current.destination_countries ?? null) ===
-        JSON.stringify(nextData.destination_countries ?? null)
-    ) {
-      return []
-    }
-    return [{ id: option.id, data: nextData }]
+    return [
+      {
+        id: option.id,
+        name: `${quote.method.name} (${quote.country})`,
+        price_type: "flat" as const,
+        data: countryOptionData(quote.method, quote.packType, quote.country),
+        prices: [{ currency_code: "eur", amount: quote.amount }],
+        rules: storefrontRules(true),
+      },
+    ]
   })
   if (optionUpdates.length) {
     await updateShippingOptionsWorkflow(container).run({
@@ -410,12 +480,9 @@ export default async function setupSendcloud({ container }: ExecArgs) {
   }
 
   const availabilityUpdates = sendcloudOptions.flatMap((option) => {
-    const zoneName = option.service_zone?.name
-    const methodId = Number((option.data as { id?: unknown } | null)?.id)
-    if (!zoneName || !Number.isFinite(methodId)) {
-      return []
-    }
-    const shouldEnable = allowedMethodIds(zoneName).has(methodId)
+    const shouldEnable = Boolean(
+      option.type?.code && quotesByCode.has(option.type.code)
+    )
     if (optionEnabledInStore(option) === shouldEnable) {
       return []
     }
