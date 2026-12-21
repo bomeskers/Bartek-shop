@@ -12,6 +12,7 @@ export const listCartShippingMethods = async (cartId: string) => {
   const next = {
     ...(await getCacheOptions("fulfillment")),
   }
+  const hasCacheTag = "tags" in next && next.tags.length > 0
 
   return sdk.client
     .fetch<HttpTypes.StoreShippingOptionListResponse>(
@@ -23,7 +24,9 @@ export const listCartShippingMethods = async (cartId: string) => {
         },
         headers,
         next,
-        cache: "no-store",
+        // Cache per browser so a shipping-method choice can refresh the cart
+        // without listing options again. Missing cache id stays uncached.
+        cache: hasCacheTag ? "force-cache" : "no-store",
       }
     )
     .then(({ shipping_options }) => shipping_options)

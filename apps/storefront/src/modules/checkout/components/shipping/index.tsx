@@ -62,6 +62,9 @@ const Shipping: React.FC<ShippingProps> = ({
   const [shippingMethodId, setShippingMethodId] = useState<string | null>(
     cart.shipping_methods?.at(-1)?.shipping_option_id || null
   )
+  const [confirmedShippingMethods, setConfirmedShippingMethods] = useState(
+    cart.shipping_methods
+  )
 
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -141,6 +144,11 @@ const Shipping: React.FC<ShippingProps> = ({
     })
 
     await setShippingMethod({ cartId: cart.id, shippingMethodId: id })
+      .then((updatedCart) => {
+        if (updatedCart?.shipping_methods) {
+          setConfirmedShippingMethods(updatedCart.shipping_methods)
+        }
+      })
       .catch((err) => {
         setShippingMethodId(currentId)
 
@@ -381,10 +389,11 @@ const Shipping: React.FC<ShippingProps> = ({
               onClick={handleSubmit}
               isLoading={isLoading}
               disabled={
-                !cart.shipping_methods?.[0] ||
+                !confirmedShippingMethods?.[0] ||
                 !_shippingMethods?.some(
                   (option) =>
-                    option.id === cart.shipping_methods?.at(-1)?.shipping_option_id
+                    option.id ===
+                    confirmedShippingMethods?.at(-1)?.shipping_option_id
                 )
               }
               data-testid="submit-delivery-option-button"

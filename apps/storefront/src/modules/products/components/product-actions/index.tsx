@@ -114,12 +114,12 @@ export default function ProductActions({
 
     setIsAdding(true)
 
-    await addToCart({
+    const updatedCart = await addToCart({
       variantId: selectedVariant.id,
       quantity: 1,
       countryCode,
     })
-    notifyCartUpdated({ openDropdown: true })
+    notifyCartUpdated({ openDropdown: true, cart: updatedCart })
 
     setIsAdding(false)
   }

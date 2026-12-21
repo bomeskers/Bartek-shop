@@ -151,22 +151,24 @@ export async function addToCart({
     ...(await getAuthHeaders()),
   }
 
-  await sdk.store.cart
+  return sdk.store.cart
     .createLineItem(
       cart.id,
       {
         variant_id: variantId,
         quantity,
       },
-      {},
+      { fields: HEADER_CART_FIELDS },
       headers
     )
-    .then(async () => {
+    .then(async ({ cart: updatedCart }: { cart: HttpTypes.StoreCart }) => {
       const cartCacheTag = await getCacheTag("carts")
       revalidateTag(cartCacheTag, { expire: 0 })
 
       const fulfillmentCacheTag = await getCacheTag("fulfillment")
       revalidateTag(fulfillmentCacheTag, { expire: 0 })
+
+      return updatedCart
     })
     .catch(medusaError)
 }
@@ -243,10 +245,19 @@ export async function setShippingMethod({
   }
 
   return sdk.store.cart
-    .addShippingMethod(cartId, { option_id: shippingMethodId }, {}, headers)
-    .then(async () => {
+    .addShippingMethod(
+      cartId,
+      { option_id: shippingMethodId },
+      {
+        fields:
+          "+shipping_methods.id,+shipping_methods.name,+shipping_methods.total,+shipping_methods.amount,+shipping_methods.shipping_option_id",
+      },
+      headers
+    )
+    .then(async ({ cart }: { cart: HttpTypes.StoreCart }) => {
       const cartCacheTag = await getCacheTag("carts")
       revalidateTag(cartCacheTag, { expire: 0 })
+      return cart
     })
     .catch(medusaError)
 }

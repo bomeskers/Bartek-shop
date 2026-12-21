@@ -101,6 +101,23 @@ const CartDropdown = ({
 
     const onCartUpdated = (event: Event) => {
       const detail = (event as CustomEvent<CartUpdatedDetail>).detail
+      if (detail?.cart) {
+        const nextCount = countItems(detail.cart)
+        const shouldOpen =
+          (!!detail.openDropdown ||
+            (hasLoadedRef.current && nextCount !== itemRef.current)) &&
+          !pathnameRef.current.includes("/cart")
+
+        itemRef.current = nextCount
+        hasLoadedRef.current = true
+        setClientCart(detail.cart)
+
+        if (shouldOpen) {
+          timedOpen()
+        }
+        return
+      }
+
       load(!!detail?.openDropdown)
     }
 

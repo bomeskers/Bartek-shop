@@ -2,7 +2,9 @@ import {
   cartPackType,
   cartWeightGrams,
   countrySupportsMailbox,
+  effectivePackType,
   optionMatchesCart,
+  shippingOptionsContextFromCart,
 } from "../product-shipping"
 
 const item = (handle: string, quantity = 1) => ({
@@ -168,5 +170,28 @@ describe("cartWeightGrams", () => {
     expect(
       cartWeightGrams([item("bartek-t-shirt"), item("bartek-lighter", 2)])
     ).toBe(206)
+  })
+})
+
+describe("shippingOptionsContextFromCart", () => {
+  it("exposes mailbox context for a Dutch t-shirt cart", () => {
+    expect(
+      shippingOptionsContextFromCart([item("bartek-t-shirt")], "NL")
+    ).toEqual({
+      country_code: "nl",
+      pack_type: "mailbox",
+      cart_weight: 176,
+    })
+  })
+
+  it("falls back to parcel context when the country has no mailbox service", () => {
+    expect(effectivePackType([item("bartek-t-shirt")], "be")).toBe("parcel")
+    expect(
+      shippingOptionsContextFromCart([item("bartek-t-shirt")], "US")
+    ).toEqual({
+      country_code: "us",
+      pack_type: "parcel",
+      cart_weight: 176,
+    })
   })
 })

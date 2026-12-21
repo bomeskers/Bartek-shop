@@ -21,6 +21,7 @@ import {
 import {
   PRODUCT_SHIPPING,
   STOCK_LOCATION_ADDRESS,
+  countrySupportsMailbox,
   type PackType,
 } from "../lib/product-shipping"
 import {
@@ -172,6 +173,58 @@ const storefrontRules = (enabled: boolean) => [
   },
   { attribute: "is_return", value: "false", operator: "eq" as const },
 ]
+
+const optionRules = (
+  enabled: boolean,
+  quote?: {
+    country: string
+    packType: PackType
+    method: SendcloudMethod
+  }
+) => {
+  const rules: Array<{
+    attribute: string
+    operator: "eq" | "gte" | "lte"
+    value: string
+  }> = [...storefrontRules(enabled)]
+  if (!quote) {
+    return rules
+  }
+
+  rules.push(
+    {
+      attribute: "country_code",
+      operator: "eq",
+      value: quote.country.toLowerCase(),
+    },
+    {
+      attribute: "pack_type",
+      operator: "eq",
+      value: quote.packType,
+    }
+  )
+
+  if (quote.packType === "mailbox") {
+    const minWeight = kgToGrams(quote.method.min_weight)
+    const maxWeight = kgToGrams(quote.method.max_weight)
+    if (minWeight != null) {
+      rules.push({
+        attribute: "cart_weight",
+        operator: "gte",
+        value: String(minWeight),
+      })
+    }
+    if (maxWeight != null) {
+      rules.push({
+        attribute: "cart_weight",
+        operator: "lte",
+        value: String(maxWeight),
+      })
+    }
+  }
+
+  return rules
+}
 
 const optionEnabledInStore = (option: {
   rules?: Array<{ attribute?: string | null; value?: unknown }> | null
@@ -339,7 +392,9 @@ export default async function setupSendcloud({ container }: ExecArgs) {
         if (method.service_point_input === "required") {
           continue
         }
-        const countries = optionCountries(method, zone)
+        const countries = optionCountries(method, zone).filter(
+          (country) => packType !== "mailbox" || countrySupportsMailbox(country)
+        )
         const grams = quoteWeightGrams(method, packType)
         const quotes = await mapWithConcurrency(countries, 6, async (country) => {
           const amount = await fetchSendcloudPrice({
@@ -419,7 +474,7 @@ export default async function setupSendcloud({ container }: ExecArgs) {
               : "Vast tarief via Sendcloud.",
           code: typeCode,
         },
-        rules: storefrontRules(true),
+        rules: optionRules(true, quote),
       },
     ]
   })
@@ -469,7 +524,7 @@ export default async function setupSendcloud({ container }: ExecArgs) {
         price_type: "flat" as const,
         data: countryOptionData(quote.method, quote.packType, quote.country),
         prices: [{ currency_code: "eur", amount: quote.amount }],
-        rules: storefrontRules(true),
+        rules: optionRules(true, quote),
       },
     ]
   })
@@ -480,13 +535,14 @@ export default async function setupSendcloud({ container }: ExecArgs) {
   }
 
   const availabilityUpdates = sendcloudOptions.flatMap((option) => {
-    const shouldEnable = Boolean(
-      option.type?.code && quotesByCode.has(option.type.code)
-    )
+    const quote = option.type?.code
+      ? quotesByCode.get(option.type.code)
+      : undefined
+    const shouldEnable = Boolean(quote)
     if (optionEnabledInStore(option) === shouldEnable) {
       return []
     }
-    return [{ id: option.id, rules: storefrontRules(shouldEnable) }]
+    return [{ id: option.id, rules: optionRules(shouldEnable, quote) }]
   })
   if (availabilityUpdates.length) {
     await updateShippingOptionsWorkflow(container).run({

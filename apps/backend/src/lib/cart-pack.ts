@@ -1,5 +1,5 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
-import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import {
   cartPackType,
   optionMatchesCart,
@@ -106,35 +106,4 @@ export const shippingOptionMatchesCart = async (
   }
   const options = await loadShippingOptionPackData(container, [optionId])
   return optionMatchesCart(options.get(optionId), cart.items, cart.country_code)
-}
-
-export const dropInvalidCartShippingMethods = async (
-  container: MedusaContainer,
-  cartId: string
-) => {
-  const cart = await loadCartPackContext(container, cartId)
-  if (!cart?.shipping_methods.length) {
-    return cart
-  }
-
-  const optionIds = cart.shipping_methods.flatMap((method) =>
-    method.shipping_option_id ? [method.shipping_option_id] : []
-  )
-  const packData = await loadShippingOptionPackData(container, optionIds)
-  const invalidIds = cart.shipping_methods.flatMap((method) => {
-    const data =
-      (method.shipping_option_id
-        ? packData.get(method.shipping_option_id)
-        : undefined) ?? method.data
-    return optionMatchesCart(data, cart.items, cart.country_code)
-      ? []
-      : [method.id]
-  })
-  if (!invalidIds.length) {
-    return cart
-  }
-
-  const cartModule = container.resolve(Modules.CART)
-  await cartModule.deleteShippingMethods(invalidIds)
-  return loadCartPackContext(container, cartId)
 }

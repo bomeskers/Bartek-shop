@@ -100,6 +100,26 @@ export const cartWeightGrams = (items: PackItem[] | null | undefined) =>
     0
   )
 
+export const effectivePackType = (
+  items: PackItem[] | null | undefined,
+  countryCode?: string | null
+): PackType => {
+  const packType = cartPackType(items)
+  if (packType === "mailbox" && countrySupportsMailbox(countryCode)) {
+    return "mailbox"
+  }
+  return "parcel"
+}
+
+export const shippingOptionsContextFromCart = (
+  items: PackItem[] | null | undefined,
+  countryCode?: string | null
+) => ({
+  country_code: countryCode?.toLowerCase() ?? "",
+  pack_type: effectivePackType(items, countryCode),
+  cart_weight: cartWeightGrams(items),
+})
+
 export const cartPackType = (
   items: PackItem[] | null | undefined
 ): PackType => {
