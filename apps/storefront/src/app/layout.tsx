@@ -1,7 +1,7 @@
 import { getBaseURL } from "@lib/util/env"
 import GoogleTagManager from "@modules/layout/components/google-tag-manager"
 import PageTransition from "@modules/layout/components/page-transition"
-import { Metadata } from "next"
+import { Metadata, Viewport } from "next"
 import localFont from "next/font/local"
 import "styles/globals.css"
 
@@ -62,6 +62,10 @@ export const metadata: Metadata = {
   },
   description:
     "Website for Amsterdam garage/noise rock trio BARTEK. Music, shows, videos and merch.",
+}
+
+export const viewport: Viewport = {
+  colorScheme: "only light",
 }
 
 export default function RootLayout(props: { children: React.ReactNode }) {

@@ -8,6 +8,15 @@ const LANDSCAPE_SRC = "/media/site/home-loop.mp4"
 const PORTRAIT_SRC = "/media/site/home-loop-portrait.mp4"
 const PORTRAIT_QUERY = "(max-width: 767px)"
 
+const prepare = (video: HTMLVideoElement) => {
+  video.muted = true
+  video.defaultMuted = true
+  video.playsInline = true
+  video.setAttribute("muted", "")
+  video.setAttribute("playsinline", "")
+  video.setAttribute("webkit-playsinline", "")
+}
+
 const HomeStage = () => {
   const videoRef = useRef<HTMLVideoElement>(null)
 
@@ -20,13 +29,18 @@ const HomeStage = () => {
     const query = window.matchMedia(PORTRAIT_QUERY)
 
     const play = () => {
-      video.muted = true
+      if (document.visibilityState === "hidden") {
+        return
+      }
+
+      prepare(video)
       void video.play().catch(() => undefined)
     }
 
     const syncSource = () => {
       const next = query.matches ? PORTRAIT_SRC : LANDSCAPE_SRC
       if (video.currentSrc.endsWith(next)) {
+        play()
         return
       }
 
@@ -35,11 +49,20 @@ const HomeStage = () => {
     }
 
     play()
+    video.addEventListener("loadedmetadata", play)
+    video.addEventListener("loadeddata", play)
     video.addEventListener("canplay", play)
     query.addEventListener("change", syncSource)
+    document.addEventListener("visibilitychange", play)
+    window.addEventListener("pageshow", play)
+
     return () => {
+      video.removeEventListener("loadedmetadata", play)
+      video.removeEventListener("loadeddata", play)
       video.removeEventListener("canplay", play)
       query.removeEventListener("change", syncSource)
+      document.removeEventListener("visibilitychange", play)
+      window.removeEventListener("pageshow", play)
     }
   }, [])
 

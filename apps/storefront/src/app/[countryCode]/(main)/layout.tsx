@@ -1,4 +1,4 @@
-import { Metadata } from "next"
+import { Metadata, Viewport } from "next"
 
 import { retrieveHeaderCart } from "@lib/data/cart"
 import { retrieveCustomer } from "@lib/data/customer"
@@ -8,6 +8,11 @@ import CommerceShell from "@modules/layout/components/commerce-shell"
 
 export const metadata: Metadata = {
   metadataBase: new URL(getBaseURL()),
+}
+
+export const viewport: Viewport = {
+  themeColor: "#f6f1ea",
+  colorScheme: "only light",
 }
 
 export default async function PageLayout(props: { children: React.ReactNode }) {

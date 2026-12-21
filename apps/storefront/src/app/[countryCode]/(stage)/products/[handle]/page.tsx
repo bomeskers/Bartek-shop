@@ -1,4 +1,4 @@
-import { Metadata } from "next"
+import { Metadata, Viewport } from "next"
 import { notFound } from "next/navigation"
 import { listProducts } from "@lib/data/products"
 import { getRegion, listRegions } from "@lib/data/regions"
@@ -19,6 +19,10 @@ type Props = {
 
 export const dynamic = "force-static"
 export const revalidate = 60
+
+export const viewport: Viewport = {
+  colorScheme: "only light",
+}
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const params = await props.params

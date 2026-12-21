@@ -81,9 +81,10 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
 
           {isOpen && (
             <>
-              <div className="flex w-full items-center gap-x-2">
-                <div className="min-w-0 flex-1">
+              <div className="flex w-full items-stretch gap-x-2">
+                <div className="flex min-w-0 flex-1">
                   <Input
+                    className="h-full"
                     id="promotion-input"
                     name="code"
                     type="text"
@@ -92,7 +93,7 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
                   />
                 </div>
                 <SubmitButton
-                  className="h-10 shrink-0"
+                  className="shrink-0 self-stretch"
                   data-testid="discount-apply-button"
                 >
                   Apply

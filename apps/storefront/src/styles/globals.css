@@ -260,6 +260,14 @@ body {
   background: transparent;
   border: 0;
   padding: 0;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.header-tools__trigger {
+  display: inline-flex;
+  align-items: center;
+  line-height: 1;
 }
 
 .header-tools__account:hover,
@@ -539,7 +547,7 @@ html.menu-open .header-tools__cart:hover {
   }
 
   .home-menu-item {
-    height: calc(clamp(2.75rem, 7.5vw, 4.75rem) * 1.08);
+    height: calc(clamp(2.75rem, 7.5vw, 4.75rem) * 1.28);
     justify-content: center;
   }
 
@@ -549,7 +557,11 @@ html.menu-open .header-tools__cart:hover {
   .commerce-page .home-menu-link:hover,
   .home-menu-link[aria-current="true"],
   .commerce-page .home-menu-link[aria-current="true"] {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     width: 100%;
+    height: 100%;
     margin-inline: 0;
     text-align: center;
     transform: translate3d(0, -0.14em, 0);
@@ -597,6 +609,7 @@ html.menu-open .header-tools__cart:hover {
   overflow-y: hidden;
   overscroll-behavior: contain;
   scrollbar-width: none;
+  touch-action: pan-x;
   padding-left: calc(6.75rem + 1.75rem);
   padding-right: 34%;
 }
@@ -1060,6 +1073,20 @@ html.menu-open .header-tools__cart:hover {
   --ink-deep: #c43212;
   --ink-line: rgb(226 59 22 / 0.28);
   --ink-faint: rgb(226 59 22 / 0.14);
+  /* Safari Adaptive Dark Mode recolors light pages unless this is set. */
+  color-scheme: only light;
+}
+
+html:has(.commerce-page),
+html:has(.commerce-page) body {
+  background-color: var(--paper);
+}
+
+@media (max-width: 899px) {
+  html:has(.product-page),
+  html:has(.product-page) body {
+    background-color: var(--paper);
+  }
 }
 
 .commerce-page {
@@ -1085,7 +1112,7 @@ html.menu-open .header-tools__cart:hover {
   --bg-interactive: var(--ink);
   background: var(--paper);
   color: var(--ink);
-  color-scheme: light;
+  color-scheme: only light;
 }
 
 .commerce-page,
@@ -1167,7 +1194,7 @@ html.menu-open .header-tools__cart:hover {
   margin-top: 0;
 }
 
-.checkout-summary form .flex.w-full.items-center {
+.checkout-summary form .flex.w-full.items-stretch {
   margin-top: 0.75rem;
 }
 
@@ -1319,16 +1346,9 @@ html.menu-open .header-tools__cart:hover {
     width: auto;
   }
 
-  .commerce-cart [data-testid="product-select-button"] {
-    width: 3.25rem;
+  .commerce-cart .cart-qty {
+    width: 4rem;
     height: 2.5rem;
-    padding: 0;
-  }
-
-  .commerce-cart [data-testid="product-select-button"] select {
-    width: 3.25rem;
-    height: 2.5rem;
-    padding: 0 1.1rem 0 0.55rem;
   }
 
   .commerce-cart .cart-totals .justify-between {
@@ -1494,6 +1514,53 @@ html.menu-open .header-tools__cart:hover {
   box-shadow: none;
 }
 
+.cart-qty {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 4.25rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 1px solid rgb(226 59 22 / 0.4);
+  background: transparent;
+  color: var(--ink);
+}
+
+.cart-qty:hover,
+.cart-qty:focus-within {
+  border-color: var(--ink);
+}
+
+.cart-qty__value {
+  font-size: 13px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.cart-qty__icon {
+  position: absolute;
+  top: 50%;
+  right: 0.3rem;
+  display: flex;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.cart-qty__select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
 .commerce-page input:focus,
 .commerce-page select:focus,
 .commerce-page textarea:focus {
@@ -1519,14 +1586,30 @@ html.menu-open .header-tools__cart:hover {
   opacity: 1;
 }
 
-.commerce-page button[data-testid="discount-apply-button"] {
-  height: 2.5rem;
+.commerce-page form:has(#promotion-input) .min-w-0.flex-1 > div {
+  display: flex;
+  width: 100%;
+  align-items: stretch;
+}
+
+.commerce-page #promotion-input,
+.commerce-page [data-testid="discount-input"] {
+  height: 3.15rem;
+  min-height: 3.15rem;
+}
+
+.commerce-page button.rounded-md[data-testid="discount-apply-button"],
+.commerce-page .checkout-summary button.rounded-md[data-testid="discount-apply-button"] {
+  height: 3.15rem;
+  min-height: 3.15rem;
   padding-right: 1rem;
   padding-left: 1rem;
 }
 
 .commerce-page button.w-full,
-.mini-cart button.w-full {
+.mini-cart button.w-full,
+.mini-cart button.rounded-md.bg-black.w-full,
+.mini-cart button.rounded-md.bg-white.w-full {
   width: 100%;
 }
 
@@ -1633,7 +1716,7 @@ html.menu-open .header-tools__cart:hover {
   --border-interactive: var(--ink);
   --bg-interactive: var(--ink);
   color: var(--ink);
-  color-scheme: light;
+  color-scheme: only light;
 }
 
 .site-modal,
@@ -1780,6 +1863,12 @@ html.menu-open .header-tools__cart:hover {
 }
 
 .mini-cart {
+  box-sizing: border-box;
+  width: min(26rem, calc(100vw - 1.5rem));
+  width: min(26rem, calc(100dvw - 1.5rem));
+  max-width: calc(100vw - 1.5rem);
+  max-width: calc(100dvw - 1.5rem);
+  overflow: hidden;
   border: 0;
   background: var(--paper);
   color: var(--ink);
@@ -1819,6 +1908,11 @@ html.menu-open .header-tools__cart:hover {
   line-height: 1.5;
 }
 
+.mini-cart button {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
 .mini-cart button:hover,
 .mini-cart button:hover span,
 .commerce-page button.text-ui-fg-subtle:hover,
@@ -1826,8 +1920,74 @@ html.menu-open .header-tools__cart:hover {
   color: var(--ink-deep);
 }
 
+.mini-cart__list,
 .mini-cart .overflow-y-scroll {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
   max-height: 22rem;
+  padding: 0 1.35rem 0.15rem;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.mini-cart__item {
+  display: grid;
+  grid-template-columns: 5.5rem minmax(0, 1fr);
+  gap: 0.85rem;
+  min-width: 0;
+}
+
+.mini-cart__thumb {
+  display: block;
+  width: 100%;
+}
+
+.mini-cart__info {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-width: 0;
+}
+
+.mini-cart__row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.mini-cart__meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.mini-cart__item-title,
+.mini-cart__item-title a {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mini-cart__meta [data-testid="cart-item-variant"] {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+
+.mini-cart__qty {
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.mini-cart__price {
+  flex: none;
 }
 
 .mini-cart__foot {
@@ -1835,6 +1995,11 @@ html.menu-open .header-tools__cart:hover {
   flex-direction: column;
   gap: 1rem;
   padding: 1.1rem 1.35rem 1.35rem;
+}
+
+.mini-cart__cta {
+  display: block;
+  width: 100%;
 }
 
 .mini-cart__foot .text-large-semi,
@@ -1854,6 +2019,45 @@ html.menu-open .header-tools__cart:hover {
   font-size: 1.2rem;
   font-weight: 700;
   line-height: 1.25;
+}
+
+@media (max-width: 899px) {
+  .mini-cart {
+    display: flex;
+    flex-direction: column;
+    max-height: min(36rem, calc(100dvh - 5.75rem - env(safe-area-inset-bottom, 0px)));
+  }
+
+  .mini-cart__head {
+    padding: 1.1rem 1.15rem 0.9rem;
+  }
+
+  .mini-cart__title {
+    font-size: 2rem;
+  }
+
+  .mini-cart__list,
+  .mini-cart .overflow-y-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    padding-right: 1.15rem;
+    padding-left: 1.15rem;
+  }
+
+  .mini-cart__item {
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    gap: 0.75rem;
+  }
+
+  .mini-cart__foot {
+    padding: 0.95rem 1.15rem calc(1.15rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .mini-cart__foot .text-large-semi,
+  .mini-cart [data-testid="cart-subtotal"] {
+    font-size: 1.35rem;
+  }
 }
 
 @media (max-width: 899px) {
@@ -1920,7 +2124,8 @@ html.menu-open .header-tools__cart:hover {
 }
 
 .commerce-page:has(.shows-page)::before,
-.commerce-page:has(.contact-page)::before {
+.commerce-page:has(.contact-page)::before,
+.commerce-page:has(.band-page)::before {
   content: "";
   position: fixed;
   z-index: 5;
@@ -3026,6 +3231,7 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
   flex-direction: column;
   justify-content: space-between;
   padding: 8%;
+  overflow: hidden;
   background: var(--ink);
   color: var(--base);
   container-type: inline-size;
@@ -3342,11 +3548,12 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
 /* Phones: title on top, cover centered, player above the menu button. */
 @media (max-width: 899px) {
   .music-stage {
+    --music-bar: max(10.5vh, 4.4rem);
     --music-ticker: 2.5rem;
     --music-horse: 0px;
     /* Keep the sleeve large enough that the flipped credits stay readable. */
-    --music-cover-min: min(64vw, 30dvh, 15rem);
-    --music-play-min: calc(6.5rem + 3.35rem);
+    --music-cover-min: min(78vw, 38dvh, 19rem);
+    --music-play-min: calc(6.15rem + 2.85rem);
   }
 
   .music-stage .music-layer {
@@ -3367,11 +3574,11 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows:
       auto
-      minmax(calc(var(--music-cover-min) + 1.25rem), auto)
-      minmax(var(--music-play-min), 1fr);
+      minmax(calc(var(--music-cover-min) + 1.25rem), 1fr)
+      minmax(var(--music-play-min), auto);
     align-content: stretch;
-    row-gap: 0.55rem;
-    padding: calc(var(--music-bar) + 0.25rem) 1.9rem
+    row-gap: 0.45rem;
+    padding: calc(var(--music-bar) + 0.05rem) 1.9rem
       calc(var(--music-ticker) + var(--menu-dock)) 1.25rem;
   }
 
@@ -3407,7 +3614,7 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
     display: flex;
     flex-direction: column;
     min-height: 0;
-    height: 100%;
+    height: auto;
     max-width: none;
   }
 
@@ -3434,8 +3641,8 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
 
   .music-actions {
     flex: none;
-    gap: 0.6rem 0.75rem;
-    margin-top: 0.55rem;
+    gap: 0.45rem 0.75rem;
+    margin-top: 0.4rem;
   }
 
   .music-cover__back {
@@ -3461,9 +3668,14 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
   }
 
   .music-follow {
-    gap: 0.45rem;
-    padding: 0.7rem 0.85rem 0.7rem 0.75rem;
-    font-size: 0.78rem;
+    gap: 0.35rem;
+    padding: 0.42rem 0.7rem 0.42rem 0.58rem;
+    font-size: 0.7rem;
+  }
+
+  .music-follow svg {
+    width: 0.95rem;
+    height: 0.95rem;
   }
 
   .music-flip {
@@ -3499,24 +3711,36 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
   }
 }
 
-/* Short phones: keep the cover readable without pushing the player into
+/* Short phones, including Safari with the toolbars visible: keep the
+   cover large enough for the credits without pushing the player into
    the menu button. */
 @media (max-width: 899px) and (max-height: 740px) {
   .music-stage {
-    --music-cover-min: min(46vw, 19dvh, 8.75rem);
-    --music-play-min: calc(6.75rem + 3.35rem);
+    --music-bar: max(9.5vh, 4.15rem);
+    --music-cover-min: min(72vw, 32dvh, 15rem);
+    --music-play-min: calc(5.1rem + 2.35rem);
   }
 
   .music-title {
     font-size: min(
       calc(100cqw / (var(--len) * 0.33 + 0.4)),
-      calc(6vh / var(--rows)),
-      3.4rem
+      calc(5.6vh / var(--rows)),
+      3.2rem
+    );
+  }
+
+  .music-player {
+    --player-head: 5.35rem;
+    --player-row: 2.55rem;
+    max-height: min(
+      calc(var(--player-head) + var(--tracks) * var(--player-row)),
+      8.75rem
     );
   }
 
   .music-credits {
-    font-size: 6.1cqw;
+    font-size: 5.4cqw;
+    gap: 1.2cqw;
   }
 }
 
@@ -3972,7 +4196,8 @@ html:not(.menu-open) div:has(> .video-stage) .header-tools__cart:hover {
   }
 
   .video-body {
-    padding: calc(var(--video-bar) + 0.2rem) 1.15rem var(--menu-dock) 1.15rem;
+    /* Same right inset as music-body, so the frame clears the rail dashes. */
+    padding: calc(var(--video-bar) + 0.2rem) 1.9rem var(--menu-dock) 1.15rem;
   }
 
   .video-title {

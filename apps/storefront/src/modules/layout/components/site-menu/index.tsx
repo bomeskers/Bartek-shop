@@ -15,7 +15,9 @@ const MIDDLE = 5
 const COPIES = Array.from({ length: LOOP }, (_, copy) => copy)
 const WHEEL_GAIN = 0.5
 const FOLLOW = 0.075
+const FOLLOW_TOUCH = 0.32
 const SETTLE_MS = 120
+const TAP_SLOP = 8
 
 const sectionPath = (pathname: string) => {
   if (pathname.includes("/products/") || pathname.endsWith("/products")) {
@@ -53,9 +55,15 @@ const SiteMenu = () => {
   const baseYRef = useRef(0)
   const motionRef = useRef({ current: 0, target: 0 })
   const reduceRef = useRef(false)
+  const followRef = useRef(FOLLOW)
   const suppressClickRef = useRef(false)
   const wakeRef = useRef<() => void>(() => {})
-  const dragRef = useRef({ id: -1, lastY: 0, moved: 0, captured: false })
+  const dragRef = useRef({
+    id: -1,
+    lastY: 0,
+    moved: 0,
+    captured: false,
+  })
   const markRef = useRef<HTMLDivElement>(null)
 
   const syncMetrics = (scroller: HTMLElement) => {
@@ -201,6 +209,10 @@ const SiteMenu = () => {
     reduceRef.current = window.matchMedia(
       "(prefers-reduced-motion: reduce)"
     ).matches
+    const coarse =
+      window.matchMedia("(pointer: coarse)").matches ||
+      window.matchMedia("(max-width: 899px)").matches
+    followRef.current = coarse ? FOLLOW_TOUCH : FOLLOW
     const y = centeredY(pageIndex)
     const slip = reduceRef.current
       ? 0
@@ -223,7 +235,8 @@ const SiteMenu = () => {
     const motion = motionRef.current
 
     const tick = () => {
-      const follow = reduceRef.current ? 1 : FOLLOW
+      const follow =
+        reduceRef.current || dragRef.current.captured ? 1 : followRef.current
       const delta = motion.target - motion.current
       if (Math.abs(delta) < 0.2) {
         motion.current = motion.target
@@ -321,8 +334,13 @@ const SiteMenu = () => {
       if (drag.captured) {
         scroller.releasePointerCapture(event.pointerId)
       }
-      if (drag.moved > 6) {
+      if (drag.moved > TAP_SLOP) {
         suppressClickRef.current = true
+        motion.target = snapY(motion.target)
+        drag.id = -1
+        drag.captured = false
+        wake()
+        return
       }
       drag.id = -1
       drag.captured = false
@@ -363,7 +381,10 @@ const SiteMenu = () => {
 
       window.clearTimeout(settleRef.current)
       motion.target += dy
-      wake()
+      // Keep the list under the finger. The chase animation is for wheel ticks.
+      motion.current = motion.target
+      applyMotion()
+      updateActive()
     }
 
     const onClickCapture = (event: MouseEvent) => {

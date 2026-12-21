@@ -1,6 +1,11 @@
 import { Metadata } from "next"
 
+import { SOCIALS } from "@lib/content/bartek"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+
+const SOCIAL_LINKS = SOCIALS.filter(
+  (item) => item.label === "Instagram" || item.label === "Facebook"
+)
 
 export const metadata: Metadata = {
   title: "Contact",
@@ -15,7 +20,6 @@ export default function ContactPage() {
           <h2>Bookings</h2>
           <div className="contact-meta">
             <a href="mailto:bartekholland@gmail.com">bartekholland@gmail.com</a>
-            <a href="tel:+31621567341">+31 (0)621567341</a>
           </div>
         </section>
         <section className="contact-row" style={{ "--i": 1 }}>
@@ -34,10 +38,24 @@ export default function ContactPage() {
           <h2>Other</h2>
           <div className="contact-meta">
             <a href="mailto:bartekholland@gmail.com">bartekholland@gmail.com</a>
-            <a href="tel:+31621567341">+31 (0)6 21 56 73 41</a>
           </div>
         </section>
         <section className="contact-row" style={{ "--i": 3 }}>
+          <h2>Social</h2>
+          <div className="contact-meta">
+            {SOCIAL_LINKS.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {item.label}
+              </a>
+            ))}
+          </div>
+        </section>
+        <section className="contact-row" style={{ "--i": 4 }}>
           <h2>Legal</h2>
           <div className="contact-meta">
             <LocalizedClientLink href="/privacy">Privacy policy</LocalizedClientLink>

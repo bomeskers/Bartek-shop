@@ -8,7 +8,7 @@ export default function BandPage({
   children: React.ReactNode
 }) {
   return (
-    <div className="max-w-4xl">
+    <div className="band-page max-w-4xl">
       <h1>{title}</h1>
       <div className="flex flex-col gap-8 max-w-4xl text-base leading-7">{children}</div>
     </div>

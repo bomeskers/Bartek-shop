@@ -15,6 +15,14 @@ export type MerchCard = {
   images: ProductSlide[]
 }
 
+const TAP_SLOP = 8
+const MOMENTUM_DECAY = 0.92
+const MOMENTUM_STOP = 0.35
+const MAX_VELOCITY = 1.6
+const MIN_TOUCH_DT = 8
+
+const menuOpen = () => Boolean(document.querySelector(".home-mark.is-open"))
+
 const MerchStage = ({ products }: { products: MerchCard[] }) => {
   const railRef = useRef<HTMLDivElement>(null)
 
@@ -25,7 +33,7 @@ const MerchStage = ({ products }: { products: MerchCard[] }) => {
     }
 
     const onWheel = (event: WheelEvent) => {
-      if (document.querySelector(".home-mark.is-open")) {
+      if (menuOpen()) {
         return
       }
 
@@ -42,8 +50,133 @@ const MerchStage = ({ products }: { products: MerchCard[] }) => {
       rail.scrollLeft += delta
     }
 
+    let axis: "x" | "y" | null = null
+    let startX = 0
+    let startY = 0
+    let startScroll = 0
+    let lastY = 0
+    let lastT = 0
+    let velocity = 0
+    let suppressClick = false
+    let frame = 0
+
+    const stopMomentum = () => {
+      if (!frame) {
+        return
+      }
+
+      cancelAnimationFrame(frame)
+      frame = 0
+    }
+
+    const runMomentum = () => {
+      if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        return
+      }
+
+      let speed = velocity * 16
+      const step = () => {
+        speed *= MOMENTUM_DECAY
+        if (Math.abs(speed) < MOMENTUM_STOP) {
+          frame = 0
+          return
+        }
+
+        const before = rail.scrollLeft
+        rail.scrollLeft = before + speed
+        if (rail.scrollLeft === before) {
+          frame = 0
+          return
+        }
+
+        frame = requestAnimationFrame(step)
+      }
+
+      frame = requestAnimationFrame(step)
+    }
+
+    const onTouchStart = (event: TouchEvent) => {
+      if (menuOpen() || event.touches.length !== 1) {
+        return
+      }
+
+      stopMomentum()
+      suppressClick = false
+      const touch = event.touches[0]
+      startX = touch.clientX
+      startY = lastY = touch.clientY
+      startScroll = rail.scrollLeft
+      lastT = event.timeStamp
+      velocity = 0
+      axis = null
+    }
+
+    const onTouchMove = (event: TouchEvent) => {
+      const touch = event.touches[0]
+      if (menuOpen() || event.touches.length !== 1 || !touch) {
+        return
+      }
+
+      const dx = touch.clientX - startX
+      const dy = touch.clientY - startY
+
+      if (!axis) {
+        if (Math.abs(dx) < TAP_SLOP && Math.abs(dy) < TAP_SLOP) {
+          return
+        }
+
+        axis = Math.abs(dy) > Math.abs(dx) ? "y" : "x"
+      }
+
+      if (axis !== "y") {
+        return
+      }
+
+      event.preventDefault()
+      const now = event.timeStamp
+      const nextVelocity =
+        (touch.clientY - lastY) / Math.max(now - lastT, MIN_TOUCH_DT)
+      velocity = Math.max(-MAX_VELOCITY, Math.min(MAX_VELOCITY, nextVelocity))
+      lastY = touch.clientY
+      lastT = now
+      rail.scrollLeft = startScroll + dy
+      suppressClick = true
+    }
+
+    const onTouchEnd = () => {
+      if (axis === "y" && Math.abs(velocity) > 0.05) {
+        runMomentum()
+      }
+
+      axis = null
+    }
+
+    const onClickCapture = (event: MouseEvent) => {
+      if (!suppressClick) {
+        return
+      }
+
+      event.preventDefault()
+      event.stopPropagation()
+      suppressClick = false
+    }
+
     window.addEventListener("wheel", onWheel, { passive: false })
-    return () => window.removeEventListener("wheel", onWheel)
+    rail.addEventListener("touchstart", onTouchStart, { passive: true })
+    rail.addEventListener("touchmove", onTouchMove, { passive: false })
+    rail.addEventListener("touchend", onTouchEnd)
+    rail.addEventListener("touchcancel", onTouchEnd)
+    rail.addEventListener("click", onClickCapture, true)
+
+    return () => {
+      stopMomentum()
+      window.removeEventListener("wheel", onWheel)
+      rail.removeEventListener("touchstart", onTouchStart)
+      rail.removeEventListener("touchmove", onTouchMove)
+      rail.removeEventListener("touchend", onTouchEnd)
+      rail.removeEventListener("touchcancel", onTouchEnd)
+      rail.removeEventListener("click", onClickCapture, true)
+    }
   }, [])
 
   return (

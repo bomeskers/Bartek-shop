@@ -206,7 +206,7 @@ const CartDropdown = ({
         >
           <PopoverPanel
             static
-            className="mini-cart absolute right-0 top-[calc(100%+12px)] w-[min(26rem,calc(100vw-1.5rem))]"
+            className="mini-cart absolute right-0 top-[calc(100%+12px)]"
             data-testid="nav-cart-dropdown"
           >
             <div className="mini-cart__head">
@@ -214,7 +214,7 @@ const CartDropdown = ({
             </div>
             {cartState && cartState.items?.length ? (
               <>
-                <div className="overflow-y-scroll max-h-[402px] px-4 grid grid-cols-1 gap-y-8 no-scrollbar p-px">
+                <div className="mini-cart__list overflow-y-scroll no-scrollbar">
                   {cartState.items
                     .sort((a, b) => {
                       return (a.created_at ?? "") > (b.created_at ?? "")
@@ -223,13 +223,13 @@ const CartDropdown = ({
                     })
                     .map((item) => (
                       <div
-                        className="grid grid-cols-[122px_1fr] gap-x-4"
+                        className="mini-cart__item"
                         key={item.id}
                         data-testid="cart-item"
                       >
                         <LocalizedClientLink
                           href={`/products/${item.product_handle}`}
-                          className="w-24"
+                          className="mini-cart__thumb"
                         >
                           <Thumbnail
                             thumbnail={item.thumbnail}
@@ -237,37 +237,36 @@ const CartDropdown = ({
                             size="square"
                           />
                         </LocalizedClientLink>
-                        <div className="flex flex-col justify-between flex-1">
-                          <div className="flex flex-col flex-1">
-                            <div className="flex items-start justify-between">
-                              <div className="flex flex-col overflow-ellipsis whitespace-nowrap mr-4 w-[180px]">
-                                <h3 className="mini-cart__item-title overflow-hidden text-ellipsis">
-                                  <LocalizedClientLink
-                                    href={`/products/${item.product_handle}`}
-                                    data-testid="product-link"
-                                  >
-                                    {item.title}
-                                  </LocalizedClientLink>
-                                </h3>
-                                <LineItemOptions
-                                  variant={item.variant}
-                                  data-testid="cart-item-variant"
-                                  data-value={item.variant}
-                                />
-                                <span
-                                  data-testid="cart-item-quantity"
-                                  data-value={item.quantity}
+                        <div className="mini-cart__info">
+                          <div className="mini-cart__row">
+                            <div className="mini-cart__meta">
+                              <h3 className="mini-cart__item-title">
+                                <LocalizedClientLink
+                                  href={`/products/${item.product_handle}`}
+                                  data-testid="product-link"
                                 >
-                                  Quantity: {item.quantity}
-                                </span>
-                              </div>
-                              <div className="flex justify-end">
-                                <LineItemPrice
-                                  item={item}
-                                  style="tight"
-                                  currencyCode={cartState.currency_code}
-                                />
-                              </div>
+                                  {item.title}
+                                </LocalizedClientLink>
+                              </h3>
+                              <LineItemOptions
+                                variant={item.variant}
+                                data-testid="cart-item-variant"
+                                data-value={item.variant}
+                              />
+                              <span
+                                className="mini-cart__qty"
+                                data-testid="cart-item-quantity"
+                                data-value={item.quantity}
+                              >
+                                Quantity: {item.quantity}
+                              </span>
+                            </div>
+                            <div className="mini-cart__price">
+                              <LineItemPrice
+                                item={item}
+                                style="tight"
+                                currencyCode={cartState.currency_code}
+                              />
                             </div>
                           </div>
                           {item.id.startsWith("optimistic-") ? null : (
@@ -284,7 +283,7 @@ const CartDropdown = ({
                     ))}
                 </div>
                 <div className="mini-cart__foot">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-3">
                     <span className="text-ui-fg-base font-semibold">
                       Subtotal{" "}
                       <span className="font-normal">(incl. btw)</span>
@@ -300,7 +299,7 @@ const CartDropdown = ({
                       })}
                     </span>
                   </div>
-                  <LocalizedClientLink href="/cart" passHref>
+                  <LocalizedClientLink href="/cart" className="mini-cart__cta">
                     <Button
                       className="w-full"
                       size="large"
