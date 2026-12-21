@@ -1119,10 +1119,130 @@ html.menu-open .header-tools__cart:hover {
   min-width: 0;
 }
 
+.checkout-summary {
+  --checkout-summary-line: rgb(246 241 234 / 0.28);
+  --checkout-summary-line-strong: rgb(246 241 234 / 0.55);
+  background: var(--ink);
+  color: var(--paper);
+  padding: 1.5rem;
+}
+
+.commerce-page .checkout-summary :is(h2, h3, p, span, li, label, a, button, td, th),
+.commerce-page .checkout-summary h2 {
+  color: var(--paper);
+}
+
+.commerce-page .checkout-summary h2 {
+  margin: 0;
+  padding-block: 0;
+}
+
+.checkout-summary table {
+  width: 100%;
+  max-width: 100%;
+  table-layout: fixed;
+}
+
+.checkout-summary [data-testid="product-row"] > td:first-child {
+  width: 4.75rem;
+  padding-left: 0;
+}
+
+.checkout-summary [data-testid="product-row"] > td:last-child {
+  width: 6.25rem;
+  padding-right: 0;
+}
+
+.commerce-page .checkout-summary [data-testid="product-row"] a.flex {
+  width: 4.75rem;
+}
+
+.checkout-summary .my-6:last-child,
+.checkout-summary form.mb-5,
+.checkout-summary label.my-2 {
+  margin-bottom: 0;
+}
+
+.checkout-summary label.my-2 {
+  margin-top: 0;
+}
+
+.checkout-summary form .flex.w-full.items-center {
+  margin-top: 0.75rem;
+}
+
+.commerce-page .checkout-summary :is(.border-gray-200, .border-grey-20, .border-b),
+.checkout-summary [data-testid="product-row"] {
+  border-color: var(--checkout-summary-line);
+}
+
+.commerce-page .checkout-summary input,
+.commerce-page .checkout-summary select,
+.commerce-page .checkout-summary textarea,
+.commerce-page .checkout-summary .rounded-md.border {
+  border-color: var(--checkout-summary-line-strong);
+  color: var(--paper);
+}
+
+.commerce-page .checkout-summary input:hover,
+.commerce-page .checkout-summary input:focus,
+.commerce-page .checkout-summary select:hover,
+.commerce-page .checkout-summary select:focus,
+.commerce-page .checkout-summary textarea:hover,
+.commerce-page .checkout-summary textarea:focus,
+.commerce-page .checkout-summary .rounded-md.border:hover {
+  border-color: var(--paper);
+}
+
+.commerce-page .checkout-summary input::placeholder {
+  color: rgb(246 241 234 / 0.55);
+}
+
+.commerce-page .checkout-summary button.rounded-md.bg-black,
+.commerce-page .checkout-summary button.rounded-md.bg-white {
+  background: var(--paper);
+  color: var(--ink);
+}
+
+.commerce-page .checkout-summary button.bg-black:hover,
+.commerce-page .checkout-summary button.bg-white:hover {
+  background: #efe6d8;
+  color: var(--ink);
+}
+
+.commerce-page .checkout-summary button.bg-black:disabled,
+.commerce-page .checkout-summary button.bg-white:disabled {
+  border: 1px solid rgb(246 241 234 / 0.35);
+  background: transparent;
+  color: rgb(246 241 234 / 0.45);
+}
+
+.commerce-page .checkout-summary button:hover,
+.commerce-page .checkout-summary button:hover span,
+.commerce-page .checkout-summary button.text-ui-fg-subtle:hover,
+.commerce-page .checkout-summary button.text-ui-fg-subtle:hover span {
+  color: #efe6d8;
+}
+
+.commerce-page .checkout-summary button.rounded-md.bg-black:hover,
+.commerce-page .checkout-summary button.rounded-md.bg-white:hover,
+.commerce-page .checkout-summary button.rounded-md.bg-black:hover span,
+.commerce-page .checkout-summary button.rounded-md.bg-white:hover span {
+  color: var(--ink);
+}
+
+.checkout-summary svg {
+  color: var(--paper);
+}
+
 @media (min-width: 900px) {
   .commerce-cart {
     grid-template-columns: minmax(0, 1fr) 22rem;
     align-items: start;
+  }
+
+  [data-testid="checkout-container"] .commerce-cart {
+    grid-template-columns: minmax(0, 1fr) 26rem;
   }
 }
 
@@ -1481,6 +1601,182 @@ html.menu-open .header-tools__cart:hover {
   background: transparent;
   padding: 0;
   box-shadow: none;
+}
+
+/* Address dialogs portal to the body, outside .commerce-page. Give them
+   the same paper, ink, and Obviously treatment as the rest of the shop. */
+.site-modal {
+  --paper: #f6f1ea;
+  --ink: #e23b16;
+  --ink-soft: #f0a090;
+  --ink-deep: #c43212;
+  --ink-line: rgb(226 59 22 / 0.28);
+  --ink-faint: rgb(226 59 22 / 0.14);
+  --bg-base: transparent;
+  --bg-base-hover: transparent;
+  --bg-subtle: transparent;
+  --bg-subtle-hover: transparent;
+  --bg-field: transparent;
+  --bg-field-hover: transparent;
+  --bg-component: transparent;
+  --bg-component-hover: transparent;
+  --bg-component-pressed: var(--ink-faint);
+  --fg-base: var(--ink);
+  --fg-subtle: var(--ink);
+  --fg-muted: var(--ink);
+  --fg-interactive: var(--ink);
+  --fg-interactive-hover: var(--ink-deep);
+  --fg-error: var(--ink);
+  --fg-on-color: var(--paper);
+  --border-base: var(--ink-line);
+  --border-strong: var(--ink-line);
+  --border-interactive: var(--ink);
+  --bg-interactive: var(--ink);
+  color: var(--ink);
+  color-scheme: light;
+}
+
+.site-modal,
+.site-modal * {
+  font-family: var(--font-obviously), "Helvetica Neue", Helvetica, Arial, sans-serif !important;
+}
+
+.site-modal__veil {
+  background: rgb(246 241 234 / 0.62);
+  backdrop-filter: blur(10px);
+}
+
+.site-modal__panel--card {
+  border: 1px solid var(--ink-line);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 0 18px 50px rgb(20 20 20 / 0.16);
+  padding: 1.45rem 1.45rem 1.35rem;
+}
+
+.site-modal__title {
+  margin-bottom: 1.15rem;
+}
+
+.site-modal__heading {
+  margin: -0.42em 0;
+  padding: 0.42em 0.08em;
+  color: var(--ink);
+  font-size: clamp(2rem, 4.2vw, 2.7rem);
+  font-style: italic;
+  font-weight: 700;
+  font-synthesis: none;
+  line-height: 0.9;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+
+.site-modal__close {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  margin-top: 0.15rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.site-modal__close:hover {
+  color: var(--ink-deep);
+}
+
+.site-modal__close:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 3px;
+}
+
+.site-modal h2,
+.site-modal p,
+.site-modal span,
+.site-modal label,
+.site-modal button {
+  color: var(--ink);
+}
+
+.site-modal :is(.text-rose-500, .text-rose-500 span) {
+  color: var(--ink);
+}
+
+.site-modal input,
+.site-modal select,
+.site-modal textarea {
+  border-radius: 0;
+  border-color: rgb(226 59 22 / 0.4);
+  background: transparent;
+  color: var(--ink);
+  box-shadow: none;
+}
+
+.site-modal input:focus,
+.site-modal select:focus,
+.site-modal textarea:focus {
+  border-color: var(--ink);
+}
+
+.site-modal input:hover,
+.site-modal select:hover,
+.site-modal textarea:hover {
+  background: transparent;
+}
+
+.site-modal .rounded-md.border,
+.site-modal .rounded-rounded.border {
+  border-radius: 0;
+  border-color: var(--ink-line);
+  background: transparent;
+  box-shadow: none;
+}
+
+.site-modal .rounded-md.border:hover,
+.site-modal .rounded-rounded.border:hover {
+  border-color: var(--ink);
+}
+
+.site-modal button.rounded-md.bg-black,
+.site-modal button.rounded-md.bg-white {
+  height: 3.15rem;
+  border: 0;
+  border-radius: 0;
+  background: var(--ink);
+  padding-right: 1.25rem;
+  padding-left: 1.25rem;
+  color: var(--paper);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  opacity: 1;
+}
+
+.site-modal button.rounded-md.bg-white {
+  border: 1px solid var(--ink);
+  background: transparent;
+  color: var(--ink);
+}
+
+.site-modal button.bg-black:hover,
+.site-modal button.bg-white:hover {
+  background: var(--ink-deep);
+  color: var(--paper);
+}
+
+.site-modal button.bg-black:disabled,
+.site-modal button.bg-white:disabled {
+  border: 1px solid rgb(226 59 22 / 0.35);
+  background: transparent;
+  color: rgb(226 59 22 / 0.45);
+  opacity: 1;
 }
 
 .mini-cart {

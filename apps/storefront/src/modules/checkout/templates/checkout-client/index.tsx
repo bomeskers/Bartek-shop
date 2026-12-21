@@ -23,13 +23,18 @@ const CheckoutClient = ({
       shippingMethods={shippingMethods}
       paymentMethods={paymentMethods}
     >
-      <div className="commerce-cart copy-page" data-testid="checkout-container">
-        <PaymentWrapper>
-          <CheckoutForm customer={customer} />
-        </PaymentWrapper>
-        <div className="relative">
-          <div className="sticky top-[calc(13vh+1.5rem)]">
-            <CheckoutSummary />
+      <div className="copy-page" data-testid="checkout-container">
+        <div className="pb-10">
+          <h1>Checkout</h1>
+        </div>
+        <div className="commerce-cart">
+          <PaymentWrapper>
+            <CheckoutForm customer={customer} />
+          </PaymentWrapper>
+          <div className="relative">
+            <div className="sticky top-[calc(13vh+1.5rem)]">
+              <CheckoutSummary />
+            </div>
           </div>
         </div>
       </div>

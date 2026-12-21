@@ -38,9 +38,8 @@ export default function PrivacyPage() {
           or complaints, mail{" "}
           <TextLink href="mailto:bartekholland@gmail.com">
             bartekholland@gmail.com
-          </TextLink>{" "}
-          or call{" "}
-          <TextLink href="tel:+31621567341">+31 (0)6 21 56 73 41</TextLink>.
+          </TextLink>
+          .
         </p>
       </Section>
 

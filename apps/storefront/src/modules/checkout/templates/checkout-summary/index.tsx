@@ -12,9 +12,8 @@ const CheckoutSummary = () => {
   const { cart } = useCheckoutCart()
 
   return (
-    <div className="flex flex-col gap-y-4">
+    <div className="checkout-summary flex flex-col gap-y-4">
       <div className="w-full flex flex-col">
-        <Divider className="small:hidden" />
         <Heading
           level="h2"
           className="flex flex-row text-3xl-regular items-baseline"

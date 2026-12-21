@@ -121,12 +121,12 @@ const EditAddress: React.FC<EditAddressProps> = ({
 
       <Modal isOpen={state} close={close} data-testid="edit-address-modal">
         <Modal.Title>
-          <Heading className="mb-2">Edit address</Heading>
+          <Heading className="site-modal__heading">Edit address</Heading>
         </Modal.Title>
-        <form action={formAction}>
+        <form action={formAction} className="w-full">
           <input type="hidden" name="addressId" value={address.id} />
           <Modal.Body>
-            <div className="grid grid-cols-1 gap-y-2">
+            <div className="grid w-full grid-cols-1 gap-y-3">
               <div className="grid grid-cols-2 gap-x-2">
                 <Input
                   label="First name"
@@ -215,12 +215,11 @@ const EditAddress: React.FC<EditAddressProps> = ({
             )}
           </Modal.Body>
           <Modal.Footer>
-            <div className="flex gap-3 mt-6">
+            <div className="mt-6 flex gap-3">
               <Button
                 type="reset"
                 variant="secondary"
                 onClick={close}
-                className="h-10"
                 data-testid="cancel-button"
               >
                 Cancel

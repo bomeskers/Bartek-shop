@@ -8,6 +8,7 @@ import {
 } from "@headlessui/react"
 import { retrieveHeaderCart } from "@lib/data/cart"
 import {
+  applyOptimisticCartItem,
   CART_UPDATED_EVENT,
   CartUpdatedDetail,
 } from "@lib/util/cart-events"
@@ -48,6 +49,10 @@ const CartDropdown = ({
   const subtotal = cartState?.item_total ?? 0
   const itemRef = useRef<number>(countItems(serverCart))
   const hasLoadedRef = useRef(false)
+  const confirmedCartRef = useRef<HttpTypes.StoreCart | null | undefined>(
+    serverCart
+  )
+  const cartVersionRef = useRef(0)
   const pathname = usePathname()
   const pathnameRef = useRef(pathname)
 
@@ -74,10 +79,11 @@ const CartDropdown = ({
   useEffect(() => {
     let cancelled = false
 
-    const load = (openDropdown = false) =>
-      retrieveHeaderCart()
+    const load = (openDropdown = false) => {
+      const version = cartVersionRef.current
+      return retrieveHeaderCart()
         .then((cart) => {
-          if (cancelled) {
+          if (cancelled || version !== cartVersionRef.current) {
             return
           }
 
@@ -89,6 +95,7 @@ const CartDropdown = ({
 
           itemRef.current = nextCount
           hasLoadedRef.current = true
+          confirmedCartRef.current = cart
           setClientCart(cart)
 
           if (shouldOpen) {
@@ -96,11 +103,41 @@ const CartDropdown = ({
           }
         })
         .catch(() => {})
+    }
 
     load()
 
     const onCartUpdated = (event: Event) => {
       const detail = (event as CustomEvent<CartUpdatedDetail>).detail
+
+      if (detail?.revert) {
+        cartVersionRef.current += 1
+        const restored = confirmedCartRef.current ?? null
+        itemRef.current = countItems(restored)
+        setClientCart(restored)
+        return
+      }
+
+      if (detail?.optimisticItem) {
+        cartVersionRef.current += 1
+        setClientCart((current) => {
+          const base =
+            current !== undefined ? current : confirmedCartRef.current ?? null
+          const nextCart = applyOptimisticCartItem(base, detail.optimisticItem!)
+          itemRef.current = countItems(nextCart)
+          hasLoadedRef.current = true
+          return nextCart
+        })
+
+        if (
+          detail.openDropdown &&
+          !pathnameRef.current.includes("/cart")
+        ) {
+          timedOpen()
+        }
+        return
+      }
+
       if (detail?.cart) {
         const nextCount = countItems(detail.cart)
         const shouldOpen =
@@ -108,8 +145,10 @@ const CartDropdown = ({
             (hasLoadedRef.current && nextCount !== itemRef.current)) &&
           !pathnameRef.current.includes("/cart")
 
+        cartVersionRef.current += 1
         itemRef.current = nextCount
         hasLoadedRef.current = true
+        confirmedCartRef.current = detail.cart
         setClientCart(detail.cart)
 
         if (shouldOpen) {
@@ -231,13 +270,15 @@ const CartDropdown = ({
                               </div>
                             </div>
                           </div>
-                          <DeleteButton
-                            id={item.id}
-                            className="mt-1"
-                            data-testid="cart-item-remove-button"
-                          >
-                            Remove
-                          </DeleteButton>
+                          {item.id.startsWith("optimistic-") ? null : (
+                            <DeleteButton
+                              id={item.id}
+                              className="mt-1"
+                              data-testid="cart-item-remove-button"
+                            >
+                              Remove
+                            </DeleteButton>
+                          )}
                         </div>
                       </div>
                     ))}

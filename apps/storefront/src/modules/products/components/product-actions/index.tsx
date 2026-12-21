@@ -1,6 +1,7 @@
 "use client"
 
 import { notifyCartUpdated } from "@lib/util/cart-events"
+import { getPricesForVariant } from "@lib/util/get-product-price"
 import { isVariantInStock } from "@lib/util/inventory"
 import { HttpTypes } from "@medusajs/types"
 import { Button } from "@modules/common/components/ui"
@@ -43,6 +44,7 @@ export default function ProductActions({
   )
   const [isUrlVariantApplied, setIsUrlVariantApplied] = useState(false)
   const [isAdding, setIsAdding] = useState(false)
+  const [addError, setAddError] = useState<string | null>(null)
   const countryCode = useParams().countryCode as string
 
   const selectedVariant = useMemo(() => {
@@ -111,7 +113,36 @@ export default function ProductActions({
   const handleAddToCart = async () => {
     if (!selectedVariant?.id) return null
 
+    const price = getPricesForVariant(
+      selectedVariant as HttpTypes.StoreProductVariant & {
+        calculated_price?: {
+          calculated_amount: number
+          original_amount: number
+          calculated_amount_with_tax?: number | null
+          original_amount_with_tax?: number | null
+          currency_code: string
+          calculated_price: { price_list_type: string }
+        }
+      }
+    )
+    setAddError(null)
     setIsAdding(true)
+    notifyCartUpdated({
+      openDropdown: true,
+      optimisticItem: {
+        variantId: selectedVariant.id,
+        title: product.title ?? selectedVariant.title ?? "Item",
+        handle: product.handle,
+        thumbnail: product.thumbnail ?? selectedVariant.thumbnail,
+        variantTitle: selectedVariant.title,
+        quantity: 1,
+        unitPrice: price?.calculated_price_number ?? 0,
+        currencyCode:
+          price?.currency_code ??
+          selectedVariant.calculated_price?.currency_code ??
+          "eur",
+      },
+    })
 
     try {
       const body = new FormData()
@@ -134,7 +165,10 @@ export default function ProductActions({
       const { cart } = (await response.json()) as {
         cart: HttpTypes.StoreCart | null
       }
-      notifyCartUpdated({ openDropdown: true, cart })
+      notifyCartUpdated({ cart })
+    } catch {
+      notifyCartUpdated({ revert: true })
+      setAddError("Could not add item to cart")
     } finally {
       setIsAdding(false)
     }
@@ -221,6 +255,11 @@ export default function ProductActions({
             ? "Out of stock"
             : "Add to cart"}
         </Button>
+        {addError ? (
+          <p className="product-buy__stock" data-testid="add-product-error">
+            {addError}
+          </p>
+        ) : null}
       </div>
     </form>
   )

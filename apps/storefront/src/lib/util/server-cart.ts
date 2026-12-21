@@ -34,10 +34,10 @@ export const createCartWithItems = async (
   regionId: string,
   items: { variant_id: string; quantity: number }[]
 ) => {
-  const { cart } = await sdk.store.cart.create({ region_id: regionId })
-  for (const item of items) {
-    await sdk.store.cart.createLineItem(cart.id, item)
-  }
+  const { cart } = await sdk.store.cart.create({
+    region_id: regionId,
+    items,
+  })
   return cart.id
 }
 

@@ -57,11 +57,11 @@ const AddAddress = ({
 
       <Modal isOpen={state} close={close} data-testid="add-address-modal">
         <Modal.Title>
-          <Heading className="mb-2">Add address</Heading>
+          <Heading className="site-modal__heading">Add address</Heading>
         </Modal.Title>
-        <form action={formAction}>
+        <form action={formAction} className="w-full">
           <Modal.Body>
-            <div className="flex flex-col gap-y-2">
+            <div className="flex w-full flex-col gap-y-3">
               <div className="grid grid-cols-2 gap-x-2">
                 <Input
                   label="First name"
@@ -143,12 +143,11 @@ const AddAddress = ({
             )}
           </Modal.Body>
           <Modal.Footer>
-            <div className="flex gap-3 mt-6">
+            <div className="mt-6 flex gap-3">
               <Button
                 type="reset"
                 variant="secondary"
                 onClick={close}
-                className="h-10"
                 data-testid="cancel-button"
               >
                 Cancel

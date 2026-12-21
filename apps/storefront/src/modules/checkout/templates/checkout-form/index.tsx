@@ -16,9 +16,6 @@ export default function CheckoutForm({
 
   return (
     <div className="w-full grid grid-cols-1">
-      <div className="pb-10">
-        <h1>Checkout</h1>
-      </div>
       <Addresses cart={cart} customer={customer} />
 
       <Shipping cart={cart} availableShippingMethods={shippingMethods} />

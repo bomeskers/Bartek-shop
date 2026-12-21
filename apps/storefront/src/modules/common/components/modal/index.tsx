@@ -24,7 +24,7 @@ const Modal = ({
 }: ModalProps) => {
   return (
     <Transition appear show={isOpen} as={Fragment}>
-      <Dialog as="div" className="relative z-[75]" onClose={close}>
+      <Dialog as="div" className="site-modal relative z-[75]" onClose={close}>
         <Transition.Child
           as={Fragment}
           enter="ease-out duration-300"
@@ -34,7 +34,7 @@ const Modal = ({
           leaveFrom="opacity-100"
           leaveTo="opacity-0"
         >
-          <div className="fixed inset-0 bg-opacity-75 backdrop-blur-md  h-screen" />
+          <div className="site-modal__veil fixed inset-0 h-screen" />
         </Transition.Child>
 
         <div className="fixed inset-0 overflow-y-hidden">
@@ -59,13 +59,13 @@ const Modal = ({
               <Dialog.Panel
                 data-testid={dataTestId}
                 className={clx(
-                  "flex flex-col justify-start w-full transform p-5 text-left align-middle transition-all max-h-[75vh] h-fit",
+                  "site-modal__panel flex flex-col justify-start w-full transform p-5 text-left align-middle transition-all max-h-[min(90vh,44rem)] h-fit overflow-y-auto",
                   {
                     "max-w-md": size === "small",
                     "max-w-xl": size === "medium",
                     "max-w-3xl": size === "large",
                     "bg-transparent shadow-none": search,
-                    "bg-white shadow-xl border rounded-rounded": !search,
+                    "site-modal__panel--card": !search,
                   }
                 )}
               >
@@ -83,13 +83,19 @@ const Title: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { close } = useModal()
 
   return (
-    <Dialog.Title className="flex items-center justify-between">
-      <div className="text-large-semi">{children}</div>
-      <div>
-        <button onClick={close} data-testid="close-modal-button">
-          <X size={20} />
-        </button>
-      </div>
+    <Dialog.Title
+      as="div"
+      className="site-modal__title flex items-start justify-between gap-4"
+    >
+      <div className="min-w-0">{children}</div>
+      <button
+        onClick={close}
+        className="site-modal__close"
+        data-testid="close-modal-button"
+        aria-label="Close"
+      >
+        <X size={20} />
+      </button>
     </Dialog.Title>
   )
 }
@@ -103,11 +109,15 @@ const Description: React.FC<{ children: React.ReactNode }> = ({ children }) => {
 }
 
 const Body: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  return <div className="flex justify-center">{children}</div>
+  return <div className="site-modal__body flex w-full justify-center">{children}</div>
 }
 
 const Footer: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  return <div className="flex items-center justify-end gap-x-4">{children}</div>
+  return (
+    <div className="site-modal__footer flex items-center justify-end gap-x-4">
+      {children}
+    </div>
+  )
 }
 
 Modal.Title = Title
