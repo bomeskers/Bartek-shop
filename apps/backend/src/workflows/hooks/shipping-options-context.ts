@@ -3,31 +3,30 @@ import {
   listShippingOptionsForCartWithPricingWorkflow,
   listShippingOptionsForCartWorkflow,
 } from "@medusajs/medusa/core-flows"
-import { loadCartPackContext } from "../../lib/cart-pack"
+import {
+  resolveCartPackSource,
+  type LoadedCartPackSource,
+} from "../../lib/cart-pack"
 import { shippingOptionsContextFromCart } from "../../lib/product-shipping"
 
 const setPackContext = async (
-  cartId: string | undefined,
-  container: Parameters<typeof loadCartPackContext>[0]
+  cart: LoadedCartPackSource | null | undefined,
+  container: Parameters<typeof resolveCartPackSource>[0]
 ) => {
-  if (!cartId) {
-    return new StepResponse({})
-  }
-
-  const cart = await loadCartPackContext(container, cartId)
-  if (!cart) {
+  const packCart = await resolveCartPackSource(container, cart)
+  if (!packCart) {
     return new StepResponse({})
   }
 
   return new StepResponse(
-    shippingOptionsContextFromCart(cart.items, cart.country_code)
+    shippingOptionsContextFromCart(packCart.items, packCart.country_code)
   )
 }
 
 listShippingOptionsForCartWorkflow.hooks.setShippingOptionsContext(
-  async ({ cart }, { container }) => setPackContext(cart.id, container)
+  async ({ cart }, { container }) => setPackContext(cart, container)
 )
 
 listShippingOptionsForCartWithPricingWorkflow.hooks.setShippingOptionsContext(
-  async ({ cart }, { container }) => setPackContext(cart.id, container)
+  async ({ cart }, { container }) => setPackContext(cart, container)
 )

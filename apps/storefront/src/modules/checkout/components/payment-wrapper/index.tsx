@@ -3,15 +3,14 @@
 import { loadStripe, Stripe } from "@stripe/stripe-js"
 import React from "react"
 import StripeWrapper from "./stripe-wrapper"
-import { HttpTypes } from "@medusajs/types"
 import {
   getMedusaPaymentsAccount,
   isMedusaPayments,
   isStripeLike,
 } from "@lib/constants"
+import { useCheckoutCart } from "@modules/checkout/components/checkout-cart"
 
 type PaymentWrapperProps = {
-  cart: HttpTypes.StoreCart
   children: React.ReactNode
 }
 
@@ -33,7 +32,8 @@ const getStripePromise = (key: string, stripeAccount?: string) => {
   return stripePromises.get(cacheKey)!
 }
 
-const PaymentWrapper: React.FC<PaymentWrapperProps> = ({ cart, children }) => {
+const PaymentWrapper: React.FC<PaymentWrapperProps> = ({ children }) => {
+  const { cart } = useCheckoutCart()
   const paymentSession = cart.payment_collection?.payment_sessions?.find(
     (s) => s.status === "pending"
   )
@@ -47,9 +47,11 @@ const PaymentWrapper: React.FC<PaymentWrapperProps> = ({ cart, children }) => {
     const stripePromise = key
       ? getStripePromise(key, getMedusaPaymentsAccount(paymentSession))
       : null
+    const clientSecret = paymentSession.data?.client_secret as string | undefined
 
     return (
       <StripeWrapper
+        key={clientSecret}
         paymentSession={paymentSession}
         stripeKey={key}
         stripePromise={stripePromise}

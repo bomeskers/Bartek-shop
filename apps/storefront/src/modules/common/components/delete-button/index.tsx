@@ -18,7 +18,9 @@ const DeleteButton = ({
   const handleDelete = async (id: string) => {
     setIsDeleting(true)
     await deleteLineItem(id)
-      .then(notifyCartUpdated)
+      .then((cart) => {
+        notifyCartUpdated({ cart: cart ?? null })
+      })
       .catch((_err) => {
         setIsDeleting(false)
       })

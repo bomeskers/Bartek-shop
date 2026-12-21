@@ -1,0 +1,40 @@
+"use client"
+
+import { HttpTypes } from "@medusajs/types"
+import { CheckoutCartProvider } from "@modules/checkout/components/checkout-cart"
+import PaymentWrapper from "@modules/checkout/components/payment-wrapper"
+import CheckoutForm from "@modules/checkout/templates/checkout-form"
+import CheckoutSummary from "@modules/checkout/templates/checkout-summary"
+
+const CheckoutClient = ({
+  cart,
+  customer,
+  shippingMethods,
+  paymentMethods,
+}: {
+  cart: HttpTypes.StoreCart
+  customer: HttpTypes.StoreCustomer | null
+  shippingMethods: HttpTypes.StoreCartShippingOption[]
+  paymentMethods: { id: string }[]
+}) => {
+  return (
+    <CheckoutCartProvider
+      cart={cart}
+      shippingMethods={shippingMethods}
+      paymentMethods={paymentMethods}
+    >
+      <div className="commerce-cart copy-page" data-testid="checkout-container">
+        <PaymentWrapper>
+          <CheckoutForm customer={customer} />
+        </PaymentWrapper>
+        <div className="relative">
+          <div className="sticky top-[calc(13vh+1.5rem)]">
+            <CheckoutSummary />
+          </div>
+        </div>
+      </div>
+    </CheckoutCartProvider>
+  )
+}
+
+export default CheckoutClient

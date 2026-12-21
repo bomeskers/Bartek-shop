@@ -3,7 +3,7 @@
 import { Stripe, StripeElementsOptions } from "@stripe/stripe-js"
 import { Elements } from "@stripe/react-stripe-js"
 import { HttpTypes } from "@medusajs/types"
-import { createContext } from "react"
+import { createContext, useMemo } from "react"
 
 type StripeWrapperProps = {
   paymentSession: HttpTypes.StorePaymentSession
@@ -20,8 +20,9 @@ const StripeWrapper: React.FC<StripeWrapperProps> = ({
   stripePromise,
   children,
 }) => {
-  const options: StripeElementsOptions = {
-    clientSecret: paymentSession!.data?.client_secret as string | undefined,
+  const clientSecret = paymentSession!.data?.client_secret as string | undefined
+  const options: StripeElementsOptions = useMemo(() => ({
+    clientSecret,
     fonts: [
       {
         cssSrc:
@@ -73,7 +74,7 @@ const StripeWrapper: React.FC<StripeWrapperProps> = ({
         },
       },
     },
-  }
+  }), [clientSecret])
 
   if (!stripeKey) {
     throw new Error(

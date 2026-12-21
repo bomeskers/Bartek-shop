@@ -2,6 +2,63 @@
 @import "tailwindcss/components";
 @import "tailwindcss/utilities";
 
+/* Full document loads crossfade. Client navigations use the same fade
+   through the page ViewTransition wrapper. */
+@view-transition {
+  navigation: auto;
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-group(.page-out),
+::view-transition-group(.page-in) {
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+::view-transition-image-pair(.page-out),
+::view-transition-image-pair(.page-in) {
+  isolation: isolate;
+}
+
+::view-transition-old(.page-out) {
+  animation: 420ms cubic-bezier(0.16, 1, 0.3, 1) both page-fade-out;
+  mix-blend-mode: normal;
+}
+
+::view-transition-new(.page-in) {
+  animation: 420ms cubic-bezier(0.16, 1, 0.3, 1) both page-fade-in;
+  mix-blend-mode: normal;
+}
+
+@keyframes page-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes page-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
 /* Obviously Demo has letters and digits only. Libre Franklin supplies the
    missing gothic punctuation and currency signs, including €. */
 @font-face {

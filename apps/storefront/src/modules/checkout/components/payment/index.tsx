@@ -2,6 +2,7 @@
 import { RadioGroup } from "@headlessui/react"
 import { getPaymentInfo, isManual, isStripeLike } from "@lib/constants"
 import { initiatePaymentSession } from "@lib/data/cart"
+import { notifyCartUpdated } from "@lib/util/cart-events"
 import { CheckCircleSolid, CreditCard } from "@medusajs/icons"
 import Bancontact from "@modules/common/icons/bancontact"
 import Ideal from "@modules/common/icons/ideal"
@@ -65,13 +66,24 @@ const Payment = ({
       ? paymentMethods[0].id
       : null
 
+  const startPaymentSession = useCallback(
+    async (method: string) => {
+      const updatedCart = await initiatePaymentSession(cart, {
+        provider_id: method,
+      })
+      if (updatedCart) {
+        notifyCartUpdated({ cart: updatedCart })
+      }
+      return updatedCart
+    },
+    [cart]
+  )
+
   const setPaymentMethod = async (method: string) => {
     setError(null)
     setSelectedPaymentMethod(method)
     if (isStripeLike(method)) {
-      await initiatePaymentSession(cart, {
-        provider_id: method,
-      })
+      await startPaymentSession(method)
     }
   }
 
@@ -108,9 +120,7 @@ const Payment = ({
         activeSession?.provider_id === selectedPaymentMethod
 
       if (!checkActiveSession) {
-        await initiatePaymentSession(cart, {
-          provider_id: selectedPaymentMethod,
-        })
+        await startPaymentSession(selectedPaymentMethod)
       }
 
       if (!shouldInputPaymentDetails) {
@@ -156,14 +166,14 @@ const Payment = ({
     }
 
     initiatingStripe.current = true
-    initiatePaymentSession(cart, { provider_id: onlyStripe })
+    startPaymentSession(onlyStripe)
       .catch((err) => {
         setError(err instanceof Error ? err.message : String(err))
       })
       .finally(() => {
         initiatingStripe.current = false
       })
-  }, [isOpen, onlyStripe, activeSession?.provider_id, cart])
+  }, [isOpen, onlyStripe, activeSession?.provider_id, cart.id, startPaymentSession])
 
   return (
     <div className="bg-white">

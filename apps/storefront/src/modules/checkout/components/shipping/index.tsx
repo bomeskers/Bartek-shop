@@ -2,6 +2,7 @@
 import { Radio, RadioGroup } from "@headlessui/react"
 import { setShippingMethod } from "@lib/data/cart"
 import { calculatePriceForShippingOption } from "@lib/data/fulfillment"
+import { notifyCartUpdated } from "@lib/util/cart-events"
 import { convertToLocale } from "@lib/util/money"
 import { CheckCircleSolid, Loader } from "@medusajs/icons"
 import { HttpTypes } from "@medusajs/types"
@@ -147,6 +148,9 @@ const Shipping: React.FC<ShippingProps> = ({
       .then((updatedCart) => {
         if (updatedCart?.shipping_methods) {
           setConfirmedShippingMethods(updatedCart.shipping_methods)
+        }
+        if (updatedCart) {
+          notifyCartUpdated({ cart: updatedCart })
         }
       })
       .catch((err) => {

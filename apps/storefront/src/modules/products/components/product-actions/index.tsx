@@ -1,6 +1,5 @@
 "use client"
 
-import { addToCart } from "@lib/data/cart"
 import { notifyCartUpdated } from "@lib/util/cart-events"
 import { isVariantInStock } from "@lib/util/inventory"
 import { HttpTypes } from "@medusajs/types"
@@ -114,14 +113,31 @@ export default function ProductActions({
 
     setIsAdding(true)
 
-    const updatedCart = await addToCart({
-      variantId: selectedVariant.id,
-      quantity: 1,
-      countryCode,
-    })
-    notifyCartUpdated({ openDropdown: true, cart: updatedCart })
+    try {
+      const body = new FormData()
+      body.set("product_id", product.id)
+      body.set("variant_id", selectedVariant.id)
+      body.set("quantity", "1")
 
-    setIsAdding(false)
+      const response = await fetch(`/${countryCode}/cart/add`, {
+        method: "POST",
+        body,
+        headers: {
+          Accept: "application/json",
+        },
+      })
+
+      if (!response.ok) {
+        throw new Error("Could not add item to cart")
+      }
+
+      const { cart } = (await response.json()) as {
+        cart: HttpTypes.StoreCart | null
+      }
+      notifyCartUpdated({ openDropdown: true, cart })
+    } finally {
+      setIsAdding(false)
+    }
   }
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {

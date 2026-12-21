@@ -1,5 +1,6 @@
 import { retrieveCart } from "@lib/data/cart"
 import { retrieveCustomer } from "@lib/data/customer"
+import { CartStateProvider } from "@modules/cart/components/cart-state"
 import CartTemplate from "@modules/cart/templates"
 import { Metadata } from "next"
 import { notFound } from "next/navigation"
@@ -17,5 +18,9 @@ export default async function Cart() {
 
   const customer = await retrieveCustomer()
 
-  return <CartTemplate cart={cart} customer={customer} />
+  return (
+    <CartStateProvider cart={cart}>
+      <CartTemplate customer={customer} />
+    </CartStateProvider>
+  )
 }

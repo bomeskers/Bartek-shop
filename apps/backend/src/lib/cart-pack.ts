@@ -27,6 +27,52 @@ export type CartPackContext = {
   }>
 }
 
+export type LoadedCartPackSource = {
+  id?: string | null
+  items?: PackItem[] | null
+  shipping_address?: { country_code?: string | null } | null
+}
+
+const itemHandle = (item: PackItem) =>
+  item.product_handle ??
+  item.product?.handle ??
+  item.variant?.product?.handle ??
+  null
+
+export const cartItemsHavePackHandles = (
+  items: PackItem[] | null | undefined
+) =>
+  (items ?? []).every((item) => {
+    const quantity = Math.max(0, Number(item.quantity ?? 0))
+    if (!quantity) {
+      return true
+    }
+    return Boolean(itemHandle(item))
+  })
+
+export const resolveCartPackSource = async (
+  container: MedusaContainer,
+  cart: LoadedCartPackSource | null | undefined
+): Promise<Pick<CartPackContext, "items" | "country_code"> | null> => {
+  if (cart?.items && cartItemsHavePackHandles(cart.items)) {
+    return {
+      items: cart.items,
+      country_code: cart.shipping_address?.country_code ?? null,
+    }
+  }
+  if (!cart?.id) {
+    return null
+  }
+  const loaded = await loadCartPackContext(container, cart.id)
+  if (!loaded) {
+    return null
+  }
+  return {
+    items: loaded.items,
+    country_code: loaded.country_code,
+  }
+}
+
 export const loadCartPackContext = async (
   container: MedusaContainer,
   cartId: string
@@ -100,10 +146,22 @@ export const shippingOptionMatchesCart = async (
   cartId: string,
   optionId: string
 ) => {
-  const cart = await loadCartPackContext(container, cartId)
-  if (!cart) {
+  return shippingOptionMatchesLoadedCart(container, { id: cartId }, optionId)
+}
+
+export const shippingOptionMatchesLoadedCart = async (
+  container: MedusaContainer,
+  cart: LoadedCartPackSource | null | undefined,
+  optionId: string
+) => {
+  const packCart = await resolveCartPackSource(container, cart)
+  if (!packCart) {
     return false
   }
   const options = await loadShippingOptionPackData(container, [optionId])
-  return optionMatchesCart(options.get(optionId), cart.items, cart.country_code)
+  return optionMatchesCart(
+    options.get(optionId),
+    packCart.items,
+    packCart.country_code
+  )
 }
