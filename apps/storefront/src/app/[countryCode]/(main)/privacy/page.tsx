@@ -160,10 +160,6 @@ export default function PrivacyPage() {
             mode, but YouTube still receives technical data when a video loads.
           </li>
           <li>
-            Samply, when you play music on the Music page. The player is loaded
-            from samply.app.
-          </li>
-          <li>
             Hosting, email and IT providers that store or process data for us.
           </li>
         </ul>

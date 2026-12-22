@@ -1,6 +1,11 @@
+import "server-only"
+
+import { access } from "node:fs/promises"
+import { join } from "node:path"
+
 export type ReleaseCredit = { role: string; name: string }
 
-export type Release = {
+type ReleaseInfo = {
   slug: string
   title: string
   // The title as it breaks on screen. One entry per line.
@@ -9,19 +14,47 @@ export type Release = {
   kind: "Single" | "EP" | "Album"
   tracks: string[]
   spotifyUrl: string
-  // Id from the Samply share link: samply.app/p/<samplyId>
-  samplyId: string
+  // Older archive files have their own names instead of numbered paths.
+  audioFiles?: string[]
   cover: string
-  // Picked from the artwork. Samply paints the player in `accent` and sets
-  // white text on it, so keep `accent` dark enough to read white on.
   palette: { base: string; glow: string; accent: string; ink: string }
   credits: ReleaseCredit[]
 }
 
-export const SPOTIFY_ARTIST_URL =
-  "https://open.spotify.com/artist/5S9u01JZUSkc6uB8EpUbMf"
+export type Track = { title: string; src: string; available: boolean }
+export type Release = Omit<ReleaseInfo, "tracks" | "audioFiles"> & {
+  tracks: Track[]
+}
 
-export const RELEASES: Release[] = [
+async function withAudio({
+  tracks,
+  audioFiles,
+  ...info
+}: ReleaseInfo): Promise<Release> {
+  const audio = await Promise.all(
+    tracks.map(async (title, index) => {
+      const number = String(index + 1).padStart(2, "0")
+      const file = audioFiles?.[index] ?? `${info.slug}/${number}.mp3`
+      const src = `/media/audio/${file}`
+      // Check local paths only. Never fetch the tracks or read their contents.
+      const available = await access(join(process.cwd(), "public", src)).then(
+        () => true,
+        () => false
+      )
+      return { title, src, available }
+    })
+  )
+  return { ...info, tracks: audio }
+}
+
+export const getReleases = () => Promise.all(RELEASES.map(withAudio))
+
+export function getRelease(slug: string) {
+  const release = RELEASES.find((item) => item.slug === slug)
+  return release ? withAudio(release) : null
+}
+
+const RELEASES: ReleaseInfo[] = [
   {
     slug: "open-eyes",
     title: "Open Eyes",
@@ -30,7 +63,6 @@ export const RELEASES: Release[] = [
     kind: "Single",
     tracks: ["Open Eyes"],
     spotifyUrl: "https://open.spotify.com/album/6UihWkeI8fCewIRI4mYNrr",
-    samplyId: "rNbVKzvKoVtyQxH1aKNg",
     cover: "/media/music/open-eyes.jpg",
     palette: {
       base: "#f4c9dc",
@@ -56,7 +88,7 @@ export const RELEASES: Release[] = [
     kind: "Single",
     tracks: ["Summertime", "In the Sun"],
     spotifyUrl: "https://open.spotify.com/album/5SINBZbNixjWcAQD5icG6S",
-    samplyId: "0gQA0R1R52fEShQt7Gza",
+    audioFiles: ["summertime.mp3", "in-the-sun.mp3"],
     cover: "/media/music/summertime-in-the-sun.jpg",
     palette: {
       base: "#93c5e8",
@@ -91,7 +123,6 @@ export const RELEASES: Release[] = [
       "Sunken Eyes",
     ],
     spotifyUrl: "https://open.spotify.com/album/2CsvRHLZxMhgfsG4PaygdF",
-    samplyId: "IXkfQuQrUzuyIa9bY28y",
     cover: "/media/music/bartek.jpg",
     palette: {
       base: "#101010",
@@ -116,7 +147,6 @@ export const RELEASES: Release[] = [
     kind: "EP",
     tracks: ["Beach", "Fever", "Snowman", "Waste"],
     spotifyUrl: "https://open.spotify.com/album/5zhQks7WSnuI4jZpQnhDKu",
-    samplyId: "PpsGwFf4KBgFGBGLUxHJ",
     cover: "/media/music/beach.jpg",
     palette: {
       base: "#f8f8f5",
@@ -141,7 +171,6 @@ export const RELEASES: Release[] = [
     kind: "EP",
     tracks: ["P.A.I.P.", "Jaded", "Jezebel", "Wreck", "Disaster"],
     spotifyUrl: "https://open.spotify.com/album/7lujaHyR1JVdErZE2XG9bv",
-    samplyId: "cAXBxhA0cqQmAVwydvxN",
     cover: "/media/music/ep.jpg",
     palette: {
       base: "#5f6a22",

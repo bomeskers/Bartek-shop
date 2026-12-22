@@ -1,0 +1,123 @@
+"use client"
+
+import type { Release } from "@lib/content/releases"
+import {
+  createContext,
+  type ReactNode,
+  type RefObject,
+  useContext,
+  useRef,
+  useState,
+} from "react"
+
+type Selection = { release: Release; index: number }
+type Playback = "loading" | "playing" | "paused" | "error"
+
+type Player = {
+  audio: RefObject<HTMLAudioElement | null>
+  current: Selection | null
+  status: Playback
+  toggle: (release: Release, index: number) => void
+  seek: (time: number) => void
+  stop: () => void
+}
+
+const PlayerContext = createContext<Player | null>(null)
+
+export function usePlayer() {
+  const player = useContext(PlayerContext)
+  if (!player) throw new Error("Music controls require PlayerProvider")
+  return player
+}
+
+export function PlayerProvider({ children }: { children: ReactNode }) {
+  const audio = useRef<HTMLAudioElement>(null)
+  const [current, setCurrent] = useState<Selection | null>(null)
+  const [status, setStatus] = useState<Playback>("paused")
+
+  function play(release: Release, index: number) {
+    const element = audio.current
+    const track = release.tracks[index]
+    if (!element || !track?.available) return
+
+    if (element.getAttribute("src") !== track.src || element.error) {
+      element.src = track.src
+    }
+    setCurrent({ release, index })
+    setStatus("loading")
+    // Start in the click handler so mobile browsers retain user activation.
+    element.play().catch((error: DOMException) => {
+      // Switching tracks or pausing can interrupt a pending play request.
+      if (
+        error.name !== "AbortError" &&
+        element.getAttribute("src") === track.src
+      ) {
+        setStatus("error")
+      }
+    })
+  }
+
+  function toggle(release: Release, index: number) {
+    const element = audio.current
+    if (
+      element &&
+      !element.paused &&
+      current?.release.slug === release.slug &&
+      current.index === index
+    ) {
+      element.pause()
+    } else {
+      play(release, index)
+    }
+  }
+
+  function seek(time: number) {
+    if (audio.current) audio.current.currentTime = time
+  }
+
+  function stop() {
+    const element = audio.current
+    if (element) {
+      element.pause()
+      element.removeAttribute("src")
+      element.load()
+    }
+    setCurrent(null)
+    setStatus("paused")
+  }
+
+  function advance() {
+    if (!current || !audio.current?.ended) return
+    const { release, index } = current
+    const next = release.tracks.findIndex(
+      (track, i) => i > index && track.available
+    )
+    if (next !== -1) play(release, next)
+    else setStatus("paused")
+  }
+
+  return (
+    <PlayerContext.Provider
+      value={{ audio, current, status, toggle, seek, stop }}
+    >
+      <audio
+        ref={audio}
+        preload="none"
+        onPlaying={({ currentTarget }) => {
+          if (!currentTarget.paused) setStatus("playing")
+        }}
+        onWaiting={({ currentTarget }) => {
+          if (!currentTarget.paused) setStatus("loading")
+        }}
+        onPause={({ currentTarget }) => {
+          if (currentTarget.paused && !currentTarget.error) setStatus("paused")
+        }}
+        onError={({ currentTarget }) => {
+          if (currentTarget.error) setStatus("error")
+        }}
+        onEnded={advance}
+      />
+      {children}
+    </PlayerContext.Provider>
+  )
+}

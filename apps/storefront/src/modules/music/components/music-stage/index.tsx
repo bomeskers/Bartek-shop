@@ -1,8 +1,9 @@
 "use client"
 
-import { SPOTIFY_ARTIST_URL, type Release } from "@lib/content/releases"
+import type { Release } from "@lib/content/releases"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import SiteMenu from "@modules/layout/components/site-menu"
+import TrackList from "@modules/music/components/track-list"
 import {
   type CSSProperties,
   useEffect,
@@ -14,7 +15,8 @@ import {
 // The wipe has a slanted edge and reaches the top bar last. The wordmark and
 // the header tools switch colour once it gets there.
 const TOP_LEAD = 0.14
-const SETTLE_MS = 180
+const SPOTIFY_ARTIST_URL =
+  "https://open.spotify.com/artist/5S9u01JZUSkc6uB8EpUbMf"
 const TICKER_MIN_ITEMS = 14
 const FALLBACK_INK = "#f4f1ea"
 
@@ -24,43 +26,22 @@ type Scene = {
   active: number
   // Release whose colours sit under the top bar.
   top: number
-  // Release the scroll came to rest on.
-  settled: number
   flipped: boolean
-  // Bumped when a release is left, so its player reloads and stops playing.
-  plays: number[]
 }
 
 type SceneAction =
   | { type: "move"; active: number; top: number }
-  | { type: "settle"; index: number }
   | { type: "flip" }
 
-const initScene = (count: number): Scene => ({
+const initialScene: Scene = {
   active: -1,
   top: 0,
-  settled: 0,
   flipped: false,
-  plays: Array.from({ length: count }, () => 0),
-})
+}
 
 const sceneReducer = (scene: Scene, action: SceneAction): Scene => {
   if (action.type === "flip") {
     return { ...scene, flipped: !scene.flipped }
-  }
-
-  if (action.type === "settle") {
-    if (action.index === scene.settled) {
-      return scene
-    }
-
-    return {
-      ...scene,
-      settled: action.index,
-      plays: scene.plays.map((count, index) =>
-        index === scene.settled ? count + 1 : count
-      ),
-    }
   }
 
   if (action.active === scene.active && action.top === scene.top) {
@@ -81,7 +62,11 @@ const vars = (values: Record<string, string | number>) =>
 const clamp = (value: number, min: number, max: number) =>
   Math.min(Math.max(value, min), max)
 
-const scrollToRelease = (scroller: HTMLElement, index: number, last: number) => {
+const scrollToRelease = (
+  scroller: HTMLElement,
+  index: number,
+  last: number
+) => {
   const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches
   scroller.scrollTo({
     top: clamp(index, 0, last) * scroller.clientHeight,
@@ -97,9 +82,7 @@ const TitleFace = ({
   className: string
 }) => {
   const longest = Math.max(...lines.map((line) => line.length))
-  const starts = lines.map((_, row) =>
-    lines.slice(0, row).join("").length
-  )
+  const starts = lines.map((_, row) => lines.slice(0, row).join("").length)
 
   return (
     <span
@@ -183,8 +166,6 @@ const ReleaseLayer = ({
   active,
   flipped,
   nextBase,
-  player,
-  playerKey,
   onFlip,
 }: {
   release: Release
@@ -192,8 +173,6 @@ const ReleaseLayer = ({
   active: boolean
   flipped: boolean
   nextBase: string
-  player: boolean
-  playerKey: number
   onFlip: () => void
 }) => {
   const { palette } = release
@@ -228,11 +207,6 @@ const ReleaseLayer = ({
       <div className="music-body">
         <div className="music-head">
           <Title release={release} />
-          <ol className="sr-only" aria-label="Tracklist">
-            {release.tracks.map((track) => (
-              <li key={track}>{track}</li>
-            ))}
-          </ol>
         </div>
 
         <div className="music-sleeve">
@@ -280,20 +254,8 @@ const ReleaseLayer = ({
         </div>
 
         <div className="music-play">
-          <div
-            className="music-player"
-            style={vars({ "--tracks": Math.max(release.tracks.length, 1) })}
-          >
-            {player ? (
-              <iframe
-                key={playerKey}
-                title={`${release.title} player`}
-                src={`https://samply.app/embed/${release.samplyId}`}
-                frameBorder="0"
-                allowtransparency="true"
-                allow="autoplay; encrypted-media"
-              />
-            ) : null}
+          <div className="music-player">
+            <TrackList release={release} />
           </div>
           <div className="music-actions">
             <a
@@ -309,17 +271,18 @@ const ReleaseLayer = ({
         </div>
       </div>
 
-      <Ticker tracks={release.tracks} />
+      <Ticker tracks={release.tracks.map((track) => track.title)} />
     </section>
   )
 }
 
 const MusicStage = ({ releases }: { releases: Release[] }) => {
   const scrollerRef = useRef<HTMLDivElement>(null)
-  const [scene, dispatch] = useReducer(sceneReducer, releases.length, initScene)
+  const [scene, dispatch] = useReducer(sceneReducer, initialScene)
   const last = releases.length - 1
   const topInk = releases[scene.top]?.palette.ink ?? FALLBACK_INK
-  const railInk = releases[Math.max(scene.active, 0)]?.palette.ink ?? FALLBACK_INK
+  const railInk =
+    releases[Math.max(scene.active, 0)]?.palette.ink ?? FALLBACK_INK
 
   useLayoutEffect(() => {
     const scroller = scrollerRef.current
@@ -331,7 +294,6 @@ const MusicStage = ({ releases }: { releases: Release[] }) => {
       scroller.querySelectorAll<HTMLElement>(".music-layer")
     )
     let frame = 0
-    let settleTimer = 0
     let seenActive = -1
     let seenTop = -1
     const painted = layers.map(() => ({
@@ -405,17 +367,6 @@ const MusicStage = ({ releases }: { releases: Release[] }) => {
       }
     }
 
-    const onScroll = () => {
-      schedule()
-      window.clearTimeout(settleTimer)
-      settleTimer = window.setTimeout(() => {
-        const progress = progressNow()
-        if (progress !== null) {
-          dispatch({ type: "settle", index: Math.round(progress) })
-        }
-      }, SETTLE_MS)
-    }
-
     paint()
     scroller.setAttribute("data-ready", "")
     // Let the resting state paint once, so the first release has something
@@ -426,11 +377,10 @@ const MusicStage = ({ releases }: { releases: Release[] }) => {
 
     const observer = new ResizeObserver(schedule)
     observer.observe(scroller)
-    scroller.addEventListener("scroll", onScroll, { passive: true })
+    scroller.addEventListener("scroll", schedule, { passive: true })
     return () => {
       observer.disconnect()
-      scroller.removeEventListener("scroll", onScroll)
-      window.clearTimeout(settleTimer)
+      scroller.removeEventListener("scroll", schedule)
       cancelAnimationFrame(frame)
     }
   }, [last])
@@ -460,6 +410,7 @@ const MusicStage = ({ releases }: { releases: Release[] }) => {
       }
 
       const target = event.target
+      if (target instanceof Element && target.closest(".release-tracks")) return
       const onControl =
         target instanceof HTMLElement &&
         target.closest("a, button, input, select, textarea") !== null
@@ -536,11 +487,7 @@ const MusicStage = ({ releases }: { releases: Release[] }) => {
                   index={index}
                   active={active}
                   flipped={active && scene.flipped}
-                  nextBase={
-                    releases[Math.min(index + 1, last)].palette.base
-                  }
-                  player={index === scene.settled}
-                  playerKey={scene.plays[index] ?? 0}
+                  nextBase={releases[Math.min(index + 1, last)].palette.base}
                   onFlip={() => dispatch({ type: "flip" })}
                 />
               )

@@ -1,9 +1,12 @@
 import { getBaseURL } from "@lib/util/env"
 import GoogleTagManager from "@modules/layout/components/google-tag-manager"
 import PageTransition from "@modules/layout/components/page-transition"
+import { PlayerProvider } from "@modules/music/player-context"
+import PlayerBar from "@modules/music/components/player-bar"
 import { Metadata, Viewport } from "next"
 import localFont from "next/font/local"
 import "styles/globals.css"
+import "styles/player.css"
 
 const franklin = localFont({
   src: "../fonts/itc-franklin-gothic-std.otf",
@@ -80,9 +83,12 @@ export default function RootLayout(props: { children: React.ReactNode }) {
       </head>
       <body className="bg-black font-sans text-[#f4f1ea]">
         <GoogleTagManager />
-        <main className="relative">
-          <PageTransition>{props.children}</PageTransition>
-        </main>
+        <PlayerProvider>
+          <main className="relative">
+            <PageTransition>{props.children}</PageTransition>
+          </main>
+          <PlayerBar />
+        </PlayerProvider>
       </body>
     </html>
   )

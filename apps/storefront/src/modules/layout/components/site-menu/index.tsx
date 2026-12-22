@@ -270,7 +270,11 @@ const SiteMenu = () => {
     }
 
     const onWheel = (event: WheelEvent) => {
-      if (event.ctrlKey) {
+      if (
+        event.ctrlKey ||
+        (event.target instanceof Element &&
+          event.target.closest('[role="dialog"]'))
+      ) {
         return
       }
 
@@ -304,6 +308,9 @@ const SiteMenu = () => {
     }
 
     const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || document.querySelector('[role="dialog"]')) {
+        return
+      }
       if (event.key === "Escape") {
         setOpen(false)
         return

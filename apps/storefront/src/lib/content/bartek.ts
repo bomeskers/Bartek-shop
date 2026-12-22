@@ -65,7 +65,7 @@ export const VIDEOS: Video[] = [
 
 export const ARCHIVES: Record<
   string,
-  { title: string; paragraphs: string[]; audio?: { title: string; src: string }[] }
+  { title: string; paragraphs: string[]; releaseSlug?: string }
 > = {
   summertime: {
     title: "Summertime",
@@ -75,16 +75,7 @@ export const ARCHIVES: Record<
       "Mastered @ Amsterdam Mastering door Darius van Helfteren.",
       "Master versie: 2.",
     ],
-    audio: [
-      {
-        title: "In the Sun",
-        src: "/media/audio/in-the-sun.mp3",
-      },
-      {
-        title: "Summertime",
-        src: "/media/audio/summertime.mp3",
-      },
-    ],
+    releaseSlug: "summertime-in-the-sun",
   },
   party: {
     title: "1 year",

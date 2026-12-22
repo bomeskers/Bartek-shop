@@ -1,4 +1,5 @@
 import { clx } from "@modules/common/components/ui"
+import Form from "next/form"
 
 type SearchFormProps = {
   countryCode: string
@@ -6,11 +7,10 @@ type SearchFormProps = {
   className?: string
 }
 
-/** Plain GET form so search works without JavaScript and for browser agents. */
+/** Client navigation with a native GET fallback for browsers without JS. */
 const SearchForm = ({ countryCode, defaultValue, className }: SearchFormProps) => (
-  <form
+  <Form
     role="search"
-    method="get"
     action={`/${countryCode}/search`}
     className={clx("flex gap-2", className)}
     {...{
@@ -35,7 +35,7 @@ const SearchForm = ({ countryCode, defaultValue, className }: SearchFormProps) =
     >
       Search
     </button>
-  </form>
+  </Form>
 )
 
 export default SearchForm
