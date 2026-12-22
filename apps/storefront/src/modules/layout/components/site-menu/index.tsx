@@ -18,6 +18,11 @@ const FOLLOW = 0.075
 const FOLLOW_TOUCH = 0.32
 const SETTLE_MS = 120
 const TAP_SLOP = 8
+const TAP_SLOP_TOUCH = 12
+
+const tapSlopFor = (pointerType: string) => {
+  return pointerType === "mouse" ? TAP_SLOP : TAP_SLOP_TOUCH
+}
 
 const sectionPath = (pathname: string) => {
   if (pathname.includes("/products/") || pathname.endsWith("/products")) {
@@ -60,8 +65,11 @@ const SiteMenu = () => {
   const wakeRef = useRef<() => void>(() => {})
   const dragRef = useRef({
     id: -1,
+    startX: 0,
+    startY: 0,
     lastY: 0,
     moved: 0,
+    slop: TAP_SLOP,
     captured: false,
   })
   const markRef = useRef<HTMLDivElement>(null)
@@ -339,9 +347,13 @@ const SiteMenu = () => {
       }
 
       if (drag.captured) {
-        scroller.releasePointerCapture(event.pointerId)
+        try {
+          scroller.releasePointerCapture(event.pointerId)
+        } catch {
+          // The pointer may already be gone.
+        }
       }
-      if (drag.moved > TAP_SLOP) {
+      if (drag.captured || drag.moved > drag.slop) {
         suppressClickRef.current = true
         motion.target = snapY(motion.target)
         drag.id = -1
@@ -360,10 +372,16 @@ const SiteMenu = () => {
         return
       }
 
+      // A drag does not always produce a click, so a leftover suppress
+      // flag would otherwise eat the next tap.
+      suppressClickRef.current = false
       dragRef.current = {
         id: event.pointerId,
+        startX: event.clientX,
+        startY: event.clientY,
         lastY: event.clientY,
         moved: 0,
+        slop: tapSlopFor(event.pointerType),
         captured: false,
       }
     }
@@ -376,14 +394,31 @@ const SiteMenu = () => {
 
       const dy = event.clientY - drag.lastY
       drag.lastY = event.clientY
-      drag.moved += Math.abs(dy)
-      if (drag.moved < 2) {
-        return
-      }
+      drag.moved = Math.hypot(
+        event.clientX - drag.startX,
+        event.clientY - drag.startY
+      )
 
+      // Finger jitter on a tap must stay a tap. Capture and scrolling
+      // start only after the gesture is clearly a drag, otherwise the
+      // click is retargeted away from the link.
       if (!drag.captured) {
-        scroller.setPointerCapture(event.pointerId)
+        if (drag.moved < drag.slop) {
+          return
+        }
+
+        try {
+          scroller.setPointerCapture(event.pointerId)
+        } catch {
+          // Keep scrolling even if this pointer cannot be captured.
+        }
         drag.captured = true
+        window.clearTimeout(settleRef.current)
+        motion.target += event.clientY - drag.startY
+        motion.current = motion.target
+        applyMotion()
+        updateActive()
+        return
       }
 
       window.clearTimeout(settleRef.current)

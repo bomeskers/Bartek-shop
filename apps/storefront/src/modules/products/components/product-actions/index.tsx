@@ -7,7 +7,7 @@ import { HttpTypes } from "@medusajs/types"
 import { Button } from "@modules/common/components/ui"
 import OptionSelect from "@modules/products/components/product-actions/option-select"
 import { isEqual } from "lodash"
-import { useParams, usePathname, useRouter } from "next/navigation"
+import { useParams, usePathname } from "next/navigation"
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from "react"
 import ProductPrice from "../product-price"
 
@@ -35,7 +35,6 @@ export default function ProductActions({
   disabled,
   children,
 }: ProductActionsProps) {
-  const router = useRouter()
   const pathname = usePathname()
   // Preselected on the server so the form posts a valid variant without JavaScript.
   // The page is statically rendered, so `?v_id=` is applied after hydration.
@@ -101,8 +100,15 @@ export default function ProductActions({
       params.delete("v_id")
     }
 
-    router.replace(pathname + "?" + params.toString())
-  }, [selectedVariant, isValidVariant, isUrlVariantApplied])
+    // Native history keeps the URL in sync without a Next.js navigation,
+    // which would refetch the product page and look like a reload.
+    const query = params.toString()
+    window.history.replaceState(
+      null,
+      "",
+      query ? `${pathname}?${query}` : pathname
+    )
+  }, [pathname, selectedVariant, isValidVariant, isUrlVariantApplied])
 
   const inStock = useMemo(
     () => isVariantInStock(selectedVariant),
