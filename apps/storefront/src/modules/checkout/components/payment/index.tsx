@@ -317,7 +317,7 @@ const Payment = ({
 }
 
 const STRIPE_METHOD_LABELS: Record<string, string> = {
-  card: "Kaart",
+  card: "Card",
   ideal: "iDEAL",
   bancontact: "Bancontact",
   paypal: "PayPal",

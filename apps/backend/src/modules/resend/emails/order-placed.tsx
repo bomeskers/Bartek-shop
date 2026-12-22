@@ -353,7 +353,7 @@ export const OrderPlacedEmail = ({
       ) : null}
 
       <Section style={{ marginTop: "32px" }}>
-        <Button href={order_url} style={emailButtonStyle}>
+        <Button className="email-button" href={order_url} style={emailButtonStyle}>
           View order
         </Button>
       </Section>

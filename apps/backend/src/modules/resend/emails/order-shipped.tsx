@@ -37,7 +37,7 @@ export const OrderShippedEmail = ({
         <Text style={emailTextStyle}>
           Track and trace:{" "}
           {tracking_url ? (
-            <Link href={tracking_url} style={{ color: "#111111" }}>
+            <Link className="email-link" href={tracking_url} style={{ color: "#111111" }}>
               {tracking_number}
             </Link>
           ) : (
@@ -51,7 +51,7 @@ export const OrderShippedEmail = ({
         </Text>
       )}
       <Section style={{ marginTop: "24px" }}>
-        <Button href={trackHref} style={emailButtonStyle}>
+        <Button className="email-button" href={trackHref} style={emailButtonStyle}>
           {tracking_url ? "Track shipment" : "View order"}
         </Button>
       </Section>

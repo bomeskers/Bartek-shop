@@ -1493,6 +1493,10 @@ html:has(.commerce-page) body {
   letter-spacing: -0.015em;
 }
 
+.commerce-page h2.order-section-heading {
+  margin-bottom: 1.15rem;
+}
+
 .commerce-page h3,
 .commerce-page p,
 .commerce-page span,

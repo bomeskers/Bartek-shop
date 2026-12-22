@@ -23,6 +23,7 @@ const StripeWrapper: React.FC<StripeWrapperProps> = ({
   const clientSecret = paymentSession!.data?.client_secret as string | undefined
   const options: StripeElementsOptions = useMemo(() => ({
     clientSecret,
+    locale: "en",
     fonts: [
       {
         cssSrc:

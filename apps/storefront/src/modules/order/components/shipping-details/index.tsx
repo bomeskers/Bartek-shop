@@ -48,12 +48,15 @@ const trackingLinks = (order: HttpTypes.StoreOrder) => {
 const ShippingDetails = ({ order }: ShippingDetailsProps) => {
   return (
     <div>
-      <Heading level="h2" className="flex flex-row text-3xl-regular my-6">
+      <Heading
+        level="h2"
+        className="order-section-heading flex flex-row text-3xl-regular my-6"
+      >
         Delivery
       </Heading>
-      <div className="flex items-start gap-x-8">
+      <div className="grid grid-cols-1 gap-y-6 small:grid-cols-3 small:gap-x-8">
         <div
-          className="flex flex-col w-1/3"
+          className="flex min-w-0 flex-col break-words"
           data-testid="shipping-address-summary"
         >
           <Text className="txt-medium-plus text-ui-fg-base mb-1">
@@ -77,18 +80,20 @@ const ShippingDetails = ({ order }: ShippingDetailsProps) => {
         </div>
 
         <div
-          className="flex flex-col w-1/3 "
+          className="flex min-w-0 flex-col break-words"
           data-testid="shipping-contact-summary"
         >
           <Text className="txt-medium-plus text-ui-fg-base mb-1">Contact</Text>
           <Text className="txt-medium text-ui-fg-subtle">
             {order.shipping_address?.phone}
           </Text>
-          <Text className="txt-medium text-ui-fg-subtle">{order.email}</Text>
+          <Text className="txt-medium text-ui-fg-subtle break-all">
+            {order.email}
+          </Text>
         </div>
 
         <div
-          className="flex flex-col w-1/3"
+          className="flex min-w-0 flex-col break-words"
           data-testid="shipping-method-summary"
         >
           <Text className="txt-medium-plus text-ui-fg-base mb-1">Method</Text>

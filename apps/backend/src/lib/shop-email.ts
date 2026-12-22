@@ -9,7 +9,10 @@ export const storefrontPath = (path: string, country = DEFAULT_COUNTRY) => {
 }
 
 export const emailLogoUrl = () =>
-  `${storefrontBaseUrl()}/media/site/bartek-logo.png`
+  `${storefrontBaseUrl()}/media/site/bartek-logo-outline.png`
+
+export const emailLogoDarkUrl = () =>
+  `${storefrontBaseUrl()}/media/site/bartek-logo-white.png`
 
 export const adminResetPasswordUrl = (
   backendUrl: string,
@@ -30,5 +33,40 @@ export const formatMoney = (amount: number, currencyCode = "eur") =>
   }).format(amount)
 
 export const emailIdempotencyKey = (kind: string, id: string) => `${kind}-${id}`
+
+export const DEFAULT_ORDER_BCC_EMAIL = "orders@bartekholland.com"
+
+export const orderBccEmail = () => {
+  if (process.env.RESEND_ORDER_BCC_EMAIL === "") {
+    return null
+  }
+  const value = (
+    process.env.RESEND_ORDER_BCC_EMAIL || DEFAULT_ORDER_BCC_EMAIL
+  ).trim()
+  return value || null
+}
+
+export const orderConfirmationBcc = (to?: string | null) => {
+  const bcc = orderBccEmail()
+  if (!bcc) {
+    return undefined
+  }
+  if (to && to.trim().toLowerCase() === bcc.toLowerCase()) {
+    return undefined
+  }
+  return [bcc]
+}
+
+export const notificationBcc = (
+  providerData?: Record<string, unknown> | null
+) => {
+  const raw = providerData?.bcc
+  const values = Array.isArray(raw) ? raw : raw ? [raw] : []
+  const bcc = values
+    .filter((value): value is string => typeof value === "string")
+    .map((value) => value.trim())
+    .filter(Boolean)
+  return bcc.length ? bcc : undefined
+}
 
 export const SHIPPED_WITHOUT_TRACKING_AFTER_MS = 24 * 60 * 60 * 1000

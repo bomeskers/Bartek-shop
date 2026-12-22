@@ -22,13 +22,13 @@ export const EmailVerificationEmail = ({
       Confirm this address to finish creating your BARTEK account.
     </Text>
     <Section style={{ margin: "32px 0", textAlign: "center" }}>
-      <Button href={verification_url} style={emailButtonStyle}>
+      <Button className="email-button" href={verification_url} style={emailButtonStyle}>
         Verify email
       </Button>
     </Section>
     <Text style={emailMutedStyle}>
       Or paste this link into your browser:{" "}
-      <Link href={verification_url} style={{ color: "#111111" }}>
+      <Link className="email-link" href={verification_url} style={{ color: "#111111" }}>
         {verification_url}
       </Link>
     </Text>

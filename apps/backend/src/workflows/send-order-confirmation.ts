@@ -8,7 +8,11 @@ import {
   sendNotificationsStep,
   useQueryGraphStep,
 } from "@medusajs/medusa/core-flows"
-import { emailIdempotencyKey, storefrontPath } from "../lib/shop-email"
+import {
+  emailIdempotencyKey,
+  orderConfirmationBcc,
+  storefrontPath,
+} from "../lib/shop-email"
 import { EMAIL_TEMPLATES } from "../modules/resend/service"
 
 type WorkflowInput = {
@@ -43,6 +47,7 @@ export const sendOrderConfirmationWorkflow = createWorkflow(
       () => {
         const payload = transform({ orders }, ({ orders }) => {
           const order = orders[0]
+          const bcc = orderConfirmationBcc(order.email)
           return [
             {
               to: order.email!,
@@ -52,6 +57,7 @@ export const sendOrderConfirmationWorkflow = createWorkflow(
                 order,
                 order_url: storefrontPath(`/order/${order.id}/confirmed`),
               },
+              ...(bcc ? { provider_data: { bcc } } : {}),
               trigger_type: "order.placed",
               resource_id: order.id,
               resource_type: "order",

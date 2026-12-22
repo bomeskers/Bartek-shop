@@ -2,7 +2,10 @@ import {
   adminResetPasswordUrl,
   emailIdempotencyKey,
   formatMoney,
+  emailLogoDarkUrl,
   emailLogoUrl,
+  notificationBcc,
+  orderConfirmationBcc,
   storefrontPath,
 } from "../shop-email"
 import { withoutCustomerEmail } from "../sendcloud-email"
@@ -19,7 +22,10 @@ describe("shop email helpers", () => {
   it("builds a public logo URL from the storefront", () => {
     process.env.STOREFRONT_URL = "http://localhost:8000"
     expect(emailLogoUrl()).toBe(
-      "http://localhost:8000/media/site/bartek-logo.png"
+      "http://localhost:8000/media/site/bartek-logo-outline.png"
+    )
+    expect(emailLogoDarkUrl()).toBe(
+      "http://localhost:8000/media/site/bartek-logo-white.png"
     )
   })
 
@@ -38,6 +44,35 @@ describe("shop email helpers", () => {
     expect(emailIdempotencyKey("order-placed", "order_1")).toBe(
       "order-placed-order_1"
     )
+  })
+
+  it("blind-copies order confirmations to the shop inbox", () => {
+    const previous = process.env.RESEND_ORDER_BCC_EMAIL
+    try {
+      delete process.env.RESEND_ORDER_BCC_EMAIL
+      expect(orderConfirmationBcc("fan@example.com")).toEqual([
+        "orders@bartekholland.com",
+      ])
+      expect(orderConfirmationBcc("Orders@bartekholland.com")).toBeUndefined()
+      process.env.RESEND_ORDER_BCC_EMAIL = ""
+      expect(orderConfirmationBcc("fan@example.com")).toBeUndefined()
+    } finally {
+      if (previous === undefined) {
+        delete process.env.RESEND_ORDER_BCC_EMAIL
+      } else {
+        process.env.RESEND_ORDER_BCC_EMAIL = previous
+      }
+    }
+  })
+
+  it("reads BCC recipients from notification provider data", () => {
+    expect(notificationBcc({ bcc: ["orders@bartekholland.com"] })).toEqual([
+      "orders@bartekholland.com",
+    ])
+    expect(notificationBcc({ bcc: "orders@bartekholland.com" })).toEqual([
+      "orders@bartekholland.com",
+    ])
+    expect(notificationBcc({})).toBeUndefined()
   })
 
   it("formats euro amounts", () => {

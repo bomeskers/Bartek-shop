@@ -16,7 +16,7 @@ export const PasswordResetEmail = ({ reset_url }: PasswordResetEmailProps) => (
       You have submitted a password change request.
     </Heading>
     <Section style={{ margin: "32px 0", textAlign: "center" }}>
-      <Button href={reset_url} style={emailButtonStyle}>
+      <Button className="email-button" href={reset_url} style={emailButtonStyle}>
         Reset password
       </Button>
     </Section>

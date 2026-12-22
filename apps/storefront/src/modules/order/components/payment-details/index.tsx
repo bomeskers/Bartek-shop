@@ -14,13 +14,16 @@ const PaymentDetails = ({ order }: PaymentDetailsProps) => {
 
   return (
     <div>
-      <Heading level="h2" className="flex flex-row text-3xl-regular my-6">
+      <Heading
+        level="h2"
+        className="order-section-heading flex flex-row text-3xl-regular my-6"
+      >
         Payment
       </Heading>
       <div>
         {payment && (
-          <div className="flex items-start gap-x-1 w-full">
-            <div className="flex flex-col w-1/3">
+          <div className="grid grid-cols-1 gap-y-6 small:grid-cols-3 small:gap-x-8">
+            <div className="flex min-w-0 flex-col break-words">
               <Text className="txt-medium-plus text-ui-fg-base mb-1">
                 Payment method
               </Text>
@@ -31,7 +34,7 @@ const PaymentDetails = ({ order }: PaymentDetailsProps) => {
                 {getPaymentInfo(payment.provider_id)?.title || payment.provider_id}
               </Text>
             </div>
-            <div className="flex flex-col w-2/3">
+            <div className="flex min-w-0 flex-col break-words small:col-span-2">
               <Text className="txt-medium-plus text-ui-fg-base mb-1">
                 Payment details
               </Text>
