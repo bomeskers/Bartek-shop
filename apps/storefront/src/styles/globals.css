@@ -3079,8 +3079,8 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
   grid-row: 1 / span 2;
   align-self: center;
   width: min(36vw, 56vh, 34rem);
-  transform: translate3d(0, calc((1 - var(--enter)) * 26vh), 0)
-    rotate(calc(var(--leave) * -16deg)) scale(calc(1 - var(--leave) * 0.3));
+  transform: translate3d(0, calc((1 - var(--enter)) * 10vh), 0)
+    rotate(calc(var(--leave) * -6deg)) scale(calc(1 - var(--leave) * 0.08));
 }
 
 .music-play {
@@ -3094,6 +3094,11 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
   max-width: 40rem;
   opacity: calc(1 - var(--leave) * 1.5);
   transform: translate3d(0, calc((1 - var(--enter)) * 34vh), 0);
+}
+
+.music-heading {
+  margin: 0;
+  min-width: 0;
 }
 
 .music-title {
@@ -3142,6 +3147,10 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
   margin-top: -0.72em;
 }
 
+.music-title--line {
+  display: none;
+}
+
 .music-char {
   box-sizing: border-box;
   display: inline-block;
@@ -3179,19 +3188,8 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
   position: relative;
   aspect-ratio: 1;
   perspective: 1500px;
-  rotate: -13deg;
-  scale: 0.84;
-  transition:
-    rotate 0.5s ease,
-    scale 0.5s ease;
-}
-
-.music-layer[data-active] .music-cover {
+  /* Tilt is part of the sleeve, not a delayed landing after scroll. */
   rotate: var(--tilt);
-  scale: 1;
-  transition:
-    rotate 1s var(--music-ease) 0.05s,
-    scale 1s var(--music-ease) 0.05s;
 }
 
 .music-cover__card {
@@ -3354,16 +3352,18 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
 
 .music-player {
   /* One row per track, so a longer list grows until it meets the
-     follow button. A single stays at its own height. */
+     follow button. A single stays at its own height. Height is reserved
+     before the embed mounts, so the cover does not reflow on settle. */
   --player-head: 6.25rem;
   --player-row: 3.25rem;
-  flex: 1 1 auto;
-  height: auto;
-  min-height: 0;
-  max-height: min(
+  --player-span: min(
     calc(var(--player-head) + var(--tracks) * var(--player-row)),
     28rem
   );
+  flex: none;
+  height: var(--player-span);
+  min-height: 0;
+  max-height: var(--player-span);
   overflow: hidden;
   border-radius: 16px;
   background: var(--accent);
@@ -3574,7 +3574,7 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows:
       auto
-      minmax(calc(var(--music-cover-min) + 1.25rem), 1fr)
+      minmax(0, 1fr)
       minmax(var(--music-play-min), auto);
     align-content: stretch;
     row-gap: 0.45rem;
@@ -3586,6 +3586,7 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
     grid-column: 1;
     grid-row: 1;
     align-self: start;
+    min-height: 14vh;
   }
 
   .music-sleeve {
@@ -3596,16 +3597,14 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
     align-items: center;
     justify-content: center;
     width: auto;
-    min-height: calc(var(--music-cover-min) + 1.25rem);
+    min-height: 0;
     container-type: size;
+    transform: translate3d(0, calc((1 - var(--enter)) * 3vh), 0);
   }
 
   .music-cover {
     flex: none;
-    width: min(
-      100cqw - var(--music-horse) - 0.25rem,
-      100cqh - 1.25rem
-    );
+    width: min(100cqw, 100cqh - 1.25rem, var(--music-cover-min));
   }
 
   .music-play {
@@ -3618,24 +3617,30 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
     max-width: none;
   }
 
+  .music-title--stack {
+    display: none;
+  }
+
+  .music-title--line {
+    display: flex;
+  }
+
   .music-title {
+    /* Long one-line titles use a tighter fit so they stay close to the
+       size of the shorter titles, which are capped by viewport height. */
     font-size: min(
-      calc(100cqw / (var(--len) * 0.33 + 0.4)),
+      calc(100cqw / (var(--len) * 0.292 + 0.62)),
       calc(7.2vh / var(--rows)),
       4.2rem
     );
   }
 
   .music-player {
-    /* A longer tracklist yields height first, so the cover keeps its
-       minimum and the credits stay readable. Extra tracks scroll inside
-       the embed. */
-    flex: 1 1 auto;
-    min-height: 0;
-    height: auto;
-    max-height: min(
-      calc(var(--player-head) + var(--tracks) * var(--player-row)),
-      17rem
+    /* Same height on every release so the cover stays planted while
+       extra tracks scroll inside the embed. */
+    --player-span: min(
+      calc(var(--player-head) + 2 * var(--player-row)),
+      12rem
     );
   }
 
@@ -3664,7 +3669,7 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
   }
 
   .music-credits__foot {
-    font-size: 3.5cqw;
+    display: none;
   }
 
   .music-follow {
@@ -3723,7 +3728,7 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
 
   .music-title {
     font-size: min(
-      calc(100cqw / (var(--len) * 0.33 + 0.4)),
+      calc(100cqw / (var(--len) * 0.292 + 0.62)),
       calc(5.6vh / var(--rows)),
       3.2rem
     );
@@ -3732,8 +3737,8 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
   .music-player {
     --player-head: 5.35rem;
     --player-row: 2.55rem;
-    max-height: min(
-      calc(var(--player-head) + var(--tracks) * var(--player-row)),
+    --player-span: min(
+      calc(var(--player-head) + 2 * var(--player-row)),
       8.75rem
     );
   }

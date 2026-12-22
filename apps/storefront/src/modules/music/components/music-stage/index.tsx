@@ -89,19 +89,24 @@ const scrollToRelease = (scroller: HTMLElement, index: number, last: number) => 
   })
 }
 
-const Title = ({ release }: { release: Release }) => {
-  const longest = Math.max(...release.lines.map((line) => line.length))
-  const starts = release.lines.map(
-    (_, row) => release.lines.slice(0, row).join("").length
+const TitleFace = ({
+  lines,
+  className,
+}: {
+  lines: string[]
+  className: string
+}) => {
+  const longest = Math.max(...lines.map((line) => line.length))
+  const starts = lines.map((_, row) =>
+    lines.slice(0, row).join("").length
   )
 
   return (
-    <h2
-      className="music-title"
-      style={vars({ "--len": longest, "--rows": release.lines.length })}
+    <span
+      className={className}
+      style={vars({ "--len": longest, "--rows": lines.length })}
     >
-      <span className="sr-only">{release.title}</span>
-      {release.lines.map((line, row) => (
+      {lines.map((line, row) => (
         <span key={line} className="music-title__line" aria-hidden="true">
           {Array.from(line).map((char, column) => (
             <span
@@ -114,6 +119,26 @@ const Title = ({ release }: { release: Release }) => {
           ))}
         </span>
       ))}
+    </span>
+  )
+}
+
+const Title = ({ release }: { release: Release }) => {
+  const split = release.lines.length > 1
+
+  return (
+    <h2 className="music-heading">
+      <span className="sr-only">{release.title}</span>
+      <TitleFace
+        lines={release.lines}
+        className={split ? "music-title music-title--stack" : "music-title"}
+      />
+      {split ? (
+        <TitleFace
+          lines={[release.title]}
+          className="music-title music-title--line"
+        />
+      ) : null}
     </h2>
   )
 }
