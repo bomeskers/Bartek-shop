@@ -21,7 +21,6 @@ export const dynamic = "force-static"
 export const revalidate = 60
 
 export const viewport: Viewport = {
-  viewportFit: "cover",
   colorScheme: "only light",
 }
 

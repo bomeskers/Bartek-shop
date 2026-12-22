@@ -29,7 +29,7 @@ const CartTemplate = ({
             <ItemsTemplate cart={cart} />
           </div>
           <div className="relative">
-            <div className="flex flex-col gap-y-8 sticky top-[calc(var(--topbar)+var(--safe-top)+1.5rem)]">
+            <div className="flex flex-col gap-y-8 sticky top-[calc(13vh+1.5rem)]">
               {cart && cart.region && <Summary cart={cart} />}
             </div>
           </div>

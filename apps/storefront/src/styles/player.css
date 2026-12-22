@@ -110,7 +110,7 @@
 
 .player-tools {
   position: fixed;
-  top: calc(var(--safe-top, 0px) + max(6.5vh, 2.5rem));
+  top: max(6.5vh, 2.5rem);
   left: max(0.65rem, env(safe-area-inset-left));
   z-index: 60;
   display: flex;

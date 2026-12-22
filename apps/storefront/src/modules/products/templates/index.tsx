@@ -19,7 +19,7 @@ const ProductTemplate = ({ product, region }: ProductTemplateProps) => {
 
   return (
     <div className="product-page relative h-full w-full overflow-hidden bg-black text-[#f4f1ea]">
-      <div className="site-topbar product-wordmark-bar pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-center">
+      <div className="product-wordmark-bar pointer-events-none absolute inset-x-0 top-0 z-10 flex h-[13vh] min-h-20 items-center justify-center">
         <LocalizedClientLink
           href="/"
           className="font-wordmark pointer-events-auto whitespace-nowrap text-[clamp(1.7rem,3.2vw,2.75rem)] uppercase leading-none text-white"
