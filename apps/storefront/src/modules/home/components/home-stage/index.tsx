@@ -81,7 +81,7 @@ const HomeStage = () => {
         <source src={PORTRAIT_SRC} media={PORTRAIT_QUERY} type="video/mp4" />
         <source src={LANDSCAPE_SRC} type="video/mp4" />
       </video>
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex h-[13vh] min-h-20 items-center justify-center">
+      <div className="site-topbar pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-center">
         <h1 className="m-0 leading-none">
           <LocalizedClientLink
             href="/"

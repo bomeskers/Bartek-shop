@@ -14,6 +14,7 @@ import {
 } from "@lib/util/cart-events"
 import { convertToLocale } from "@lib/util/money"
 import { HttpTypes } from "@medusajs/types"
+import { XMark } from "@medusajs/icons"
 import { Button } from "@modules/common/components/ui"
 import DeleteButton from "@modules/common/components/delete-button"
 import LineItemOptions from "@modules/common/components/line-item-options"
@@ -21,7 +22,7 @@ import LineItemPrice from "@modules/common/components/line-item-price"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import Thumbnail from "@modules/products/components/thumbnail"
 import { usePathname } from "next/navigation"
-import { Fragment, useEffect, useRef, useState } from "react"
+import { Fragment, useCallback, useEffect, useRef, useState } from "react"
 
 const countItems = (cart?: HttpTypes.StoreCart | null) =>
   cart?.items?.reduce((acc, item) => acc + item.quantity, 0) || 0
@@ -36,13 +37,29 @@ const CartDropdown = ({
     HttpTypes.StoreCart | null | undefined
   >(undefined)
   const cartState = clientCart !== undefined ? clientCart : serverCart
-  const [activeTimer, setActiveTimer] = useState<NodeJS.Timeout | undefined>(
+  const [cartDropdownOpen, setCartDropdownOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const dismissedRef = useRef(false)
+  const activeTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
     undefined
   )
-  const [cartDropdownOpen, setCartDropdownOpen] = useState(false)
 
-  const open = () => setCartDropdownOpen(true)
-  const close = () => setCartDropdownOpen(false)
+  const clearActiveTimer = useCallback(() => {
+    if (activeTimerRef.current) {
+      clearTimeout(activeTimerRef.current)
+      activeTimerRef.current = undefined
+    }
+  }, [])
+
+  const open = () => {
+    dismissedRef.current = false
+    setCartDropdownOpen(true)
+  }
+  const close = useCallback(() => {
+    dismissedRef.current = true
+    clearActiveTimer()
+    setCartDropdownOpen(false)
+  }, [clearActiveTimer])
 
   const totalItems = countItems(cartState)
 
@@ -61,18 +78,13 @@ const CartDropdown = ({
   }, [pathname])
 
   const timedOpen = () => {
+    clearActiveTimer()
     open()
-
-    const timer = setTimeout(close, 5000)
-
-    setActiveTimer(timer)
+    activeTimerRef.current = setTimeout(close, 5000)
   }
 
   const openAndCancel = () => {
-    if (activeTimer) {
-      clearTimeout(activeTimer)
-    }
-
+    clearActiveTimer()
     open()
   }
 
@@ -98,7 +110,7 @@ const CartDropdown = ({
           confirmedCartRef.current = cart
           setClientCart(cart)
 
-          if (shouldOpen) {
+          if (shouldOpen && !dismissedRef.current) {
             timedOpen()
           }
         })
@@ -151,7 +163,7 @@ const CartDropdown = ({
         confirmedCartRef.current = detail.cart
         setClientCart(detail.cart)
 
-        if (shouldOpen) {
+        if (shouldOpen && !dismissedRef.current) {
           timedOpen()
         }
         return
@@ -172,14 +184,41 @@ const CartDropdown = ({
   // Clean up the timer when the component unmounts
   useEffect(() => {
     return () => {
-      if (activeTimer) {
-        clearTimeout(activeTimer)
+      clearActiveTimer()
+    }
+  }, [clearActiveTimer])
+
+  useEffect(() => {
+    if (!cartDropdownOpen) {
+      return
+    }
+
+    const onPointerDown = (event: Event) => {
+      if (!rootRef.current?.contains(event.target as Node)) {
+        close()
       }
     }
-  }, [activeTimer])
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        close()
+      }
+    }
+
+    document.addEventListener("pointerdown", onPointerDown)
+    document.addEventListener("click", onPointerDown)
+    document.addEventListener("keydown", onKeyDown)
+
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown)
+      document.removeEventListener("click", onPointerDown)
+      document.removeEventListener("keydown", onKeyDown)
+    }
+  }, [cartDropdownOpen, close])
 
   return (
     <div
+      ref={rootRef}
       className="h-full z-50"
       onMouseEnter={openAndCancel}
       onMouseLeave={close}
@@ -211,6 +250,15 @@ const CartDropdown = ({
           >
             <div className="mini-cart__head">
               <h3 className="mini-cart__title">Cart</h3>
+              <button
+                type="button"
+                className="mini-cart__close"
+                onClick={close}
+                aria-label="Close cart"
+                data-testid="close-cart-dropdown"
+              >
+                <XMark />
+              </button>
             </div>
             {cartState && cartState.items?.length ? (
               <>

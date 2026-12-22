@@ -32,7 +32,7 @@ const CheckoutClient = ({
             <CheckoutForm customer={customer} />
           </PaymentWrapper>
           <div className="relative">
-            <div className="sticky top-[calc(13vh+1.5rem)]">
+            <div className="sticky top-[calc(var(--topbar)+var(--safe-top)+1.5rem)]">
               <CheckoutSummary />
             </div>
           </div>
