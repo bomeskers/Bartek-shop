@@ -1,19 +1,3 @@
-/* Keep fixed stages and the mobile menu above the transport. Normal pages
-   can scroll their last action fully into view. */
-body:has(> .player-bar) {
-  --player-height: calc(4.75rem + env(safe-area-inset-bottom, 0px));
-}
-
-body:has(> .player-bar) > main {
-  padding-bottom: var(--player-height);
-}
-
-.stage-viewport,
-.commerce-menu,
-.account-login {
-  bottom: var(--player-height, 0px);
-}
-
 .release-tracks {
   display: flex;
   flex-direction: column;
@@ -34,6 +18,34 @@ body:has(> .player-bar) > main {
   text-transform: uppercase;
 }
 
+.release-tracks__meta .music-follow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-left: auto;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.release-tracks__meta .music-follow svg {
+  flex: none;
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.release-tracks__meta .music-follow:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.release-tracks__meta .music-follow:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
 .release-tracks ol {
   margin: 0;
   padding: 0;
@@ -46,17 +58,17 @@ body:has(> .player-bar) > main {
 .release-tracks button {
   display: flex;
   width: 100%;
-  gap: 0.9rem;
+  gap: 0.75rem;
   align-items: center;
-  min-height: 3.25rem;
+  min-height: 2.45rem;
   border-top: 1px solid color-mix(in srgb, currentColor 26%, transparent);
   text-align: left;
-  font-size: 1rem;
-  font-weight: 500;
+  font-size: 0.86rem;
+  font-weight: 400;
 }
 
 .release-tracks button[aria-current] {
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .release-tracks button:disabled {
@@ -78,128 +90,154 @@ body:has(> .player-bar) > main {
 .release-tracks__play {
   display: grid;
   place-items: center;
-  width: 2rem;
-  height: 2rem;
-  border-radius: 50%;
-  border: 1px solid currentColor;
+  width: 1.15rem;
+  height: 1.15rem;
 }
 
-.release-tracks button:is(:hover, [aria-current]) .release-tracks__play {
-  background: currentColor;
-}
-
-.release-tracks button:is(:hover, [aria-current]) svg {
-  color: var(--accent, var(--paper, black));
+.release-tracks__play svg {
+  width: 0.78rem;
+  height: 0.78rem;
 }
 
 .release-tracks button:focus-visible,
-.player-bar :is(button, input):focus-visible {
+.player-tools button:focus-visible,
+.player-transport :is(button, input):focus-visible,
+.player-footer :is(button, a):focus-visible,
+.player-alternative:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: -2px;
 }
 
-.player-bar {
+.player-tools {
   position: fixed;
-  inset: auto 0 0;
+  top: max(6.5vh, 2.5rem);
+  left: max(0.65rem, env(safe-area-inset-left));
   z-index: 60;
-  height: var(--player-height);
-  padding-bottom: env(safe-area-inset-bottom, 0px);
-  background: #141414;
-  color: #f6f1ea;
-  border-top: 1px solid #ffffff30;
-  font-family: var(--font-obviously), sans-serif;
-}
-
-.player-bar__inner {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.4fr) auto;
-  align-items: center;
-  height: 100%;
-  max-width: 82rem;
-  margin: auto;
-  padding-inline: clamp(1rem, 3vw, 3rem);
-  gap: clamp(0.5rem, 2vw, 2rem);
-}
-
-.player-bar button {
   display: flex;
   align-items: center;
-  justify-content: center;
-  min-width: 2.65rem;
-  min-height: 2.65rem;
+  transform: translateY(calc(-50% - 0.1 * clamp(1.7rem, 3.2vw, 2.75rem)));
+  color: #f4f1ea;
+  transition: color 0.35s ease;
+}
+
+@media (min-width: 640px) {
+  .player-tools {
+    left: max(1.5rem, env(safe-area-inset-left));
+  }
+}
+
+html:not(.menu-open) body:has(.music-stage) .player-tools {
+  color: var(--music-ink, #f4f1ea);
+}
+
+html:not(.menu-open) body:has(.commerce-page) .player-tools {
+  color: #141414;
+}
+
+body:has(.product-page, video) .player-tools .player-toggle {
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.65));
+}
+
+.player-tools button,
+.player-transport button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
   border-radius: 50%;
 }
 
-.player-bar button:disabled {
+.player-tools__cover img {
+  border-radius: 0.2rem;
+  box-shadow: 0 1px 5px #0003;
+}
+
+.player-tools .player-toggle::before {
+  content: "";
+  position: absolute;
+  inset: 0.4rem;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+}
+
+.player-tools .player-toggle svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.player-error {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  white-space: nowrap;
+  background: #141414;
+  color: white;
+  padding: 0.4rem 0.7rem;
+  font-size: 0.8rem;
+}
+
+.player-title {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.player-title img {
+  flex: none;
+  width: clamp(3.5rem, 16vw, 4.75rem);
+  height: auto;
+}
+
+.player-title p {
+  margin: 0.6rem 0 0;
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+.player-transport__buttons,
+.player-progress,
+.player-footer,
+.player-alternative {
+  display: flex;
+  align-items: center;
+}
+
+.player-transport__buttons {
+  justify-content: center;
+  gap: 0.65rem;
+  margin: 0.35rem 0 0.75rem;
+}
+
+.player-transport button:disabled {
   opacity: 0.32;
   cursor: default;
 }
 
-.player-bar button:enabled:hover {
-  background: #ffffff20;
+.player-tools button:enabled:hover,
+.player-transport button:enabled:hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
 }
 
-.player-bar button.player-bar__track {
-  justify-content: flex-start;
-  text-align: left;
-  gap: 0.8rem;
-  border-radius: 0.25rem;
-  padding-right: 0.5rem;
-}
-
-.player-bar__track img,
-.player-bar__track svg {
-  flex: none;
-}
-
-.player-bar__track > svg {
-  margin-left: auto;
-}
-
-.player-bar__label {
-  min-width: 0;
-  font-size: 0.78rem;
-  line-height: 1.45;
-}
-
-.player-bar__label > * {
-  display: block;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.player-bar__label strong {
-  font-size: 0.95rem;
-}
-
-.player-bar__label span {
-  color: #ccc7c0;
-}
-
-.player-bar__controls,
-.player-progress {
-  display: flex;
-  align-items: center;
-}
-
-.player-bar .player-bar__play {
+.player-toggle {
   position: relative;
-  background: #f6f1ea;
-  color: #141414;
+}
+
+.player-transport .player-toggle {
+  background: var(--ink);
+  color: var(--paper);
   font-size: 0.7rem;
   font-weight: 700;
 }
 
-.player-bar .player-bar__play:enabled:hover {
-  background: #ff7250;
+.player-transport .player-toggle:enabled:hover {
+  background: var(--ink-deep);
 }
 
-.player-bar__play[aria-busy="true"]::after {
+.player-toggle[aria-busy="true"]::after {
   content: "";
   position: absolute;
-  inset: -3px;
-  border: 3px solid #ff7250;
+  inset: 0;
+  border: 2px solid currentColor;
   border-right-color: transparent;
   border-radius: 50%;
   animation: player-loading 0.8s linear infinite;
@@ -212,7 +250,7 @@ body:has(> .player-bar) > main {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .player-bar__play[aria-busy="true"]::after {
+  .player-toggle[aria-busy="true"]::after {
     animation: none;
   }
 }
@@ -228,52 +266,51 @@ body:has(> .player-bar) > main {
   min-width: 0;
   height: 2rem;
   cursor: pointer;
-  accent-color: #ff7250;
+  accent-color: var(--ink);
+}
+
+.site-modal__panel:has(.player-title) {
+  overscroll-behavior: contain;
+}
+
+.site-modal .release-tracks {
+  min-height: 6rem;
+}
+
+.player-footer {
+  justify-content: space-between;
+  border-top: 1px solid var(--ink-line);
+  padding-top: 0.75rem;
+  font-size: 0.9rem;
+}
+
+.player-footer :is(button, a),
+.player-alternative {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  min-height: 2.5rem;
+}
+
+.player-footer a,
+.player-alternative {
+  font-weight: 600;
+}
+
+.player-footer :is(button, a):hover,
+.player-alternative:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
 }
 
 @media (max-width: 700px) {
-  body:has(> .player-bar) {
-    --player-height: calc(5.5rem + env(safe-area-inset-bottom, 0px));
-  }
-
-  .player-bar__inner {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    gap: 0 0.25rem;
-    padding: 0.5rem 0.6rem 0;
-  }
-
-  .player-progress {
-    grid-row: 2;
-    grid-column: 1 / -1;
-    padding-inline: 0.25rem;
-  }
-
-  .player-bar button {
-    min-width: 2.4rem;
-    min-height: 2.4rem;
-  }
-
-  .player-bar button.player-bar__track {
-    gap: 0.5rem;
-    padding: 0;
-  }
-
-  .player-bar__track img {
-    width: 2.5rem;
-    height: 2.5rem;
-  }
-
-  .player-bar__label strong {
-    font-size: 0.85rem;
-  }
-
   .release-tracks__meta {
     min-height: 2.15rem;
     font-size: 0.66rem;
   }
 
   .release-tracks button {
-    min-height: 2.9rem;
-    font-size: 0.92rem;
+    min-height: 2.25rem;
+    font-size: 0.8rem;
   }
 }

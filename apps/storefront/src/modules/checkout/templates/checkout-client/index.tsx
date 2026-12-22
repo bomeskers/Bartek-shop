@@ -23,7 +23,7 @@ const CheckoutClient = ({
       shippingMethods={shippingMethods}
       paymentMethods={paymentMethods}
     >
-      <div className="copy-page" data-testid="checkout-container">
+      <div className="checkout-page copy-page" data-testid="checkout-container">
         <div className="pb-10">
           <h1>Checkout</h1>
         </div>

@@ -16,7 +16,7 @@ const CartTemplate = ({
   const { cart } = useCartState()
 
   return (
-    <div className="copy-page" data-testid="cart-container">
+    <div className="cart-page copy-page" data-testid="cart-container">
       {cart?.items?.length ? (
         <div className="commerce-cart">
           <div className="flex flex-col">

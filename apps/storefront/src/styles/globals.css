@@ -409,6 +409,20 @@ html.menu-open .header-tools__cart:hover {
   );
 }
 
+@media (min-width: 900px) {
+  .home-menu-veil {
+    background: linear-gradient(
+      90deg,
+      #000 0%,
+      #000 34%,
+      rgb(0 0 0 / 0.5) 46%,
+      rgb(0 0 0 / 0.22) 62%,
+      rgb(0 0 0 / 0.08) 80%,
+      transparent 100%
+    );
+  }
+}
+
 .home-menu .font-wordmark,
 .commerce-page .home-menu .font-wordmark {
   color: #fff;
@@ -2117,15 +2131,18 @@ html:has(.commerce-page) body {
 }
 
 @media (max-width: 360px) {
-  .product-page .product-wordmark-bar {
-    justify-content: flex-start;
-    padding-left: 1.1rem;
+  .header-tools,
+  div:has(> .product-page) .header-tools {
+    gap: 0.6rem;
+    font-size: 10px;
   }
 }
 
 .commerce-page:has(.shows-page)::before,
 .commerce-page:has(.contact-page)::before,
-.commerce-page:has(.band-page)::before {
+.commerce-page:has(.band-page)::before,
+.commerce-page:has(.cart-page)::before,
+.commerce-page:has(.checkout-page)::before {
   content: "";
   position: fixed;
   z-index: 5;
@@ -3340,7 +3357,6 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
 }
 
 .music-flip:focus-visible,
-.music-follow:focus-visible,
 .music-rail__stop:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 3px;
@@ -3365,16 +3381,7 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
   padding: 0 clamp(1rem, 2vw, 1.5rem) 0.35rem;
 }
 
-.music-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.75rem 1.5rem;
-  margin-top: clamp(0.55rem, 1.4vh, 0.9rem);
-}
-
-.music-player,
-.music-actions {
+.music-player {
   opacity: 0;
   translate: 0 1.5rem;
   transition:
@@ -3382,43 +3389,12 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
     translate 0.25s ease;
 }
 
-.music-layer[data-active] .music-player,
-.music-layer[data-active] .music-actions {
+.music-layer[data-active] .music-player {
   opacity: 1;
   translate: 0 0;
   transition:
     opacity 0.6s ease 0.45s,
     translate 0.8s var(--music-ease) 0.45s;
-}
-
-.music-layer[data-active] .music-actions {
-  transition-delay: 0.6s;
-}
-
-.music-follow {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.55rem;
-  border-radius: 999px;
-  padding: 0.7rem 1.1rem 0.7rem 0.85rem;
-  background: var(--ink);
-  color: var(--base);
-  font-size: 0.82rem;
-  font-weight: 700;
-  letter-spacing: -0.01em;
-  line-height: 1;
-  white-space: nowrap;
-  transition: transform 0.3s cubic-bezier(0.3, 1.6, 0.4, 1);
-}
-
-.music-follow:hover {
-  transform: translate3d(0, -2px, 0) scale(1.04);
-}
-
-.music-follow svg {
-  flex: none;
-  width: 1.15rem;
-  height: 1.15rem;
 }
 
 .music-ticker {
@@ -3540,7 +3516,7 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
     --music-horse: 0px;
     /* Keep the sleeve large enough that the flipped credits stay readable. */
     --music-cover-min: min(78vw, 38dvh, 19rem);
-    --music-play-min: calc(6.15rem + 2.85rem);
+    --music-play-min: 8.75rem;
   }
 
   .music-stage .music-layer {
@@ -3623,13 +3599,7 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
   }
 
   .music-player {
-    max-height: 9.5rem;
-  }
-
-  .music-actions {
-    flex: none;
-    gap: 0.45rem 0.75rem;
-    margin-top: 0.4rem;
+    max-height: 12.25rem;
   }
 
   .music-cover__back {
@@ -3652,17 +3622,6 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
 
   .music-credits__foot {
     display: none;
-  }
-
-  .music-follow {
-    gap: 0.35rem;
-    padding: 0.42rem 0.7rem 0.42rem 0.58rem;
-    font-size: 0.7rem;
-  }
-
-  .music-follow svg {
-    width: 0.95rem;
-    height: 0.95rem;
   }
 
   .music-flip {
@@ -3705,7 +3664,7 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
   .music-stage {
     --music-bar: max(9.5vh, 4.15rem);
     --music-cover-min: min(72vw, 32dvh, 15rem);
-    --music-play-min: calc(5.1rem + 2.35rem);
+    --music-play-min: 7.6rem;
   }
 
   .music-title {
@@ -3717,43 +3676,12 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
   }
 
   .music-player {
-    max-height: 8.5rem;
+    max-height: 11rem;
   }
 
   .music-credits {
     font-size: 5.4cqw;
     gap: 1.2cqw;
-  }
-}
-
-/* On phones, the transport takes the ticker's place. Share the remaining
-   bottom row between Spotify and the menu to keep the artwork readable. */
-@media (max-width: 519px), (max-width: 899px) and (min-height: 521px) {
-  body:has(> .player-bar) .music-stage {
-    --music-ticker: 0px;
-    --menu-mark: 3.75rem;
-  }
-
-  body:has(> .player-bar) .music-body {
-    padding-bottom: 0.55rem;
-  }
-
-  body:has(> .player-bar) .music-head {
-    min-height: 0;
-  }
-
-  body:has(> .player-bar) .music-sleeve {
-    padding-bottom: 1.2rem;
-  }
-
-  body:has(> .player-bar) .music-actions {
-    min-height: var(--menu-mark);
-  }
-
-  body:has(> .player-bar) .music-stage .home-mark-slot {
-    right: 1.9rem;
-    left: auto;
-    transform: none;
   }
 }
 
@@ -3875,7 +3803,6 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
   .music-play,
   .music-credit,
   .music-player,
-  .music-actions,
   .music-flip {
     opacity: 1;
   }
@@ -3890,8 +3817,7 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
   }
 
   .music-credit,
-  .music-player,
-  .music-actions {
+  .music-player {
     translate: none;
   }
 

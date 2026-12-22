@@ -1,8 +1,9 @@
+import { getRelease } from "@lib/content/releases"
 import { getBaseURL } from "@lib/util/env"
 import GoogleTagManager from "@modules/layout/components/google-tag-manager"
 import PageTransition from "@modules/layout/components/page-transition"
 import { PlayerProvider } from "@modules/music/player-context"
-import PlayerBar from "@modules/music/components/player-bar"
+import PlayerControls from "@modules/music/components/player-bar"
 import { Metadata, Viewport } from "next"
 import localFont from "next/font/local"
 import "styles/globals.css"
@@ -71,6 +72,17 @@ export const viewport: Viewport = {
   colorScheme: "only light",
 }
 
+async function MusicControls() {
+  const initial = await getRelease("open-eyes")
+  if (!initial) return null
+
+  const alternative = initial.tracks[0]?.available
+    ? null
+    : await getRelease("summertime-in-the-sun")
+
+  return <PlayerControls initial={initial} alternative={alternative} />
+}
+
 export default function RootLayout(props: { children: React.ReactNode }) {
   return (
     <html
@@ -87,7 +99,7 @@ export default function RootLayout(props: { children: React.ReactNode }) {
           <main className="relative">
             <PageTransition>{props.children}</PageTransition>
           </main>
-          <PlayerBar />
+          <MusicControls />
         </PlayerProvider>
       </body>
     </html>
