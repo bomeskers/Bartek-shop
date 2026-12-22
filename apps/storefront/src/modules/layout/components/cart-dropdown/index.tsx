@@ -38,6 +38,7 @@ const CartDropdown = ({
   >(undefined)
   const cartState = clientCart !== undefined ? clientCart : serverCart
   const [cartDropdownOpen, setCartDropdownOpen] = useState(false)
+  const [isCartUpdating, setIsCartUpdating] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const dismissedRef = useRef(false)
   const activeTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
@@ -109,12 +110,17 @@ const CartDropdown = ({
           hasLoadedRef.current = true
           confirmedCartRef.current = cart
           setClientCart(cart)
+          setIsCartUpdating(false)
 
           if (shouldOpen && !dismissedRef.current) {
             timedOpen()
           }
         })
-        .catch(() => {})
+        .catch(() => {
+          if (!cancelled && version === cartVersionRef.current) {
+            setIsCartUpdating(false)
+          }
+        })
     }
 
     load()
@@ -122,11 +128,16 @@ const CartDropdown = ({
     const onCartUpdated = (event: Event) => {
       const detail = (event as CustomEvent<CartUpdatedDetail>).detail
 
+      if (typeof detail?.pending === "boolean") {
+        setIsCartUpdating(detail.pending)
+      }
+
       if (detail?.revert) {
         cartVersionRef.current += 1
         const restored = confirmedCartRef.current ?? null
         itemRef.current = countItems(restored)
         setClientCart(restored)
+        setIsCartUpdating(false)
         return
       }
 
@@ -162,6 +173,7 @@ const CartDropdown = ({
         hasLoadedRef.current = true
         confirmedCartRef.current = detail.cart
         setClientCart(detail.cart)
+        setIsCartUpdating(false)
 
         if (shouldOpen && !dismissedRef.current) {
           timedOpen()
@@ -347,15 +359,28 @@ const CartDropdown = ({
                       })}
                     </span>
                   </div>
-                  <LocalizedClientLink href="/cart" className="mini-cart__cta">
-                    <Button
-                      className="w-full"
-                      size="large"
-                      data-testid="go-to-cart-button"
-                    >
-                      Go to cart
-                    </Button>
-                  </LocalizedClientLink>
+                  {isCartUpdating ? (
+                    <div className="mini-cart__cta">
+                      <Button
+                        className="w-full"
+                        size="large"
+                        isLoading
+                        data-testid="go-to-cart-button"
+                      >
+                        Go to cart
+                      </Button>
+                    </div>
+                  ) : (
+                    <LocalizedClientLink href="/cart" className="mini-cart__cta">
+                      <Button
+                        className="w-full"
+                        size="large"
+                        data-testid="go-to-cart-button"
+                      >
+                        Go to cart
+                      </Button>
+                    </LocalizedClientLink>
+                  )}
                 </div>
               </>
             ) : (

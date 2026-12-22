@@ -18,6 +18,7 @@ export type CartUpdatedDetail = {
   cart?: HttpTypes.StoreCart | null
   optimisticItem?: OptimisticCartItem
   revert?: boolean
+  pending?: boolean
 }
 
 /** Lets client-loaded cart UI refresh after a mutation on statically rendered pages. */

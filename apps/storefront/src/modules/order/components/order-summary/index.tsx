@@ -44,7 +44,7 @@ const OrderSummary = ({ order }: OrderSummaryProps) => {
             <span>{getAmount(order.shipping_total)}</span>
           </div>
           <div className="flex items-center justify-between">
-            <span>Waarvan btw</span>
+            <span>Of which VAT</span>
             <span>{getAmount(order.tax_total)}</span>
           </div>
         </div>

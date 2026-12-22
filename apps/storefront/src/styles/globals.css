@@ -329,23 +329,33 @@ html.menu-open .header-tools__cart:hover {
 @media (max-width: 899px) {
   :root {
     /* The horse scales with the phone, so a short screen keeps a
-       usable mark without reserving a desktop-sized dock. */
-    --menu-mark: clamp(5rem, 12vw + 5dvh, 6.75rem);
+       usable mark without reserving a desktop-sized dock. svh stays
+       put while Safari's toolbar opens, so the mark does not resize
+       mid-scroll. */
+    --menu-mark: clamp(5rem, 12vw + 5svh, 6.75rem);
     --menu-dock: calc(
       var(--menu-mark) + 2.35rem + env(safe-area-inset-bottom, 0px)
     );
   }
 
   .home-mark-slot {
+    --horse-gap: calc(0.85rem + env(safe-area-inset-bottom, 0px));
     top: auto;
-    bottom: calc(0.85rem + env(safe-area-inset-bottom, 0px));
+    bottom: var(--horse-gap);
     left: 50%;
     padding-left: 0;
     transform: translateX(-50%);
   }
 
+  .home-mark-slot.is-vv-pinned {
+    top: 0;
+    bottom: auto;
+    will-change: transform;
+  }
+
   .music-stage .home-mark-slot {
-    bottom: calc(var(--music-ticker) + 0.55rem);
+    --horse-gap: calc(var(--music-ticker) + 0.55rem);
+    bottom: var(--horse-gap);
   }
 }
 
@@ -3300,7 +3310,11 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
 
 .music-credits {
   display: grid;
-  gap: 1.7cqw;
+  /* The role track follows the longest word, so PHOTOGRAPHY stays
+     inside its column instead of running into the name. */
+  grid-template-columns: min-content minmax(0, 1fr);
+  column-gap: 3cqw;
+  row-gap: 1.7cqw;
   margin: 0;
   font-size: 3.7cqw;
   line-height: 1.2;
@@ -3308,9 +3322,9 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
 
 .music-credit {
   display: grid;
-  grid-template-columns: 36% minmax(0, 1fr);
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: baseline;
-  gap: 3cqw;
   opacity: 0;
   translate: 0 0.9em;
   transition:
@@ -3335,6 +3349,7 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
 }
 
 .music-credit dd {
+  min-width: 0;
   margin: 0;
   font-weight: 700;
 }
@@ -3629,8 +3644,8 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
        size of the shorter titles, which are capped by viewport height. */
     font-size: min(
       calc(100cqw / (var(--len) * 0.292 + 0.62)),
-      calc(7.2vh / var(--rows)),
-      4.2rem
+      calc(11vh / var(--rows)),
+      6.4rem
     );
   }
 
@@ -3647,13 +3662,9 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
   }
 
   .music-credits {
-    gap: 1.55cqw;
+    row-gap: 1.55cqw;
     font-size: 5.3cqw;
     line-height: 1.15;
-  }
-
-  .music-credit {
-    grid-template-columns: 38% minmax(0, 1fr);
   }
 
   .music-credits__foot {
@@ -3661,8 +3672,9 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
   }
 
   .music-flip {
+    top: -0.55rem;
     right: -0.5rem;
-    bottom: -0.9rem;
+    bottom: auto;
     padding: 0.6rem 0.85rem;
     font-size: 0.7rem;
   }
@@ -3706,8 +3718,8 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
   .music-title {
     font-size: min(
       calc(100cqw / (var(--len) * 0.292 + 0.62)),
-      calc(5.6vh / var(--rows)),
-      3.2rem
+      calc(8.5vh / var(--rows)),
+      4.85rem
     );
   }
 
@@ -3717,7 +3729,24 @@ html:not(.menu-open) div:has(> .music-stage) .header-tools__cart:hover {
 
   .music-credits {
     font-size: 5.4cqw;
-    gap: 1.2cqw;
+    row-gap: 1.2cqw;
+  }
+}
+
+/* Tall phones have room for the designed line break, so a long title
+   can sit larger than it can as one fitted line. */
+@media (max-width: 899px) and (min-height: 741px) {
+  .music-title--stack {
+    display: flex;
+    font-size: min(
+      calc(100cqw / (var(--len) * 0.292 + 0.62)),
+      7.4vh,
+      4.4rem
+    );
+  }
+
+  .music-title--line {
+    display: none;
   }
 }
 

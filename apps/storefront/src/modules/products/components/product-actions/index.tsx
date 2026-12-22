@@ -135,6 +135,7 @@ export default function ProductActions({
     setIsAdding(true)
     notifyCartUpdated({
       openDropdown: true,
+      pending: true,
       optimisticItem: {
         variantId: selectedVariant.id,
         title: product.title ?? selectedVariant.title ?? "Item",
@@ -171,9 +172,9 @@ export default function ProductActions({
       const { cart } = (await response.json()) as {
         cart: HttpTypes.StoreCart | null
       }
-      notifyCartUpdated({ cart })
+      notifyCartUpdated({ cart, pending: false })
     } catch {
-      notifyCartUpdated({ revert: true })
+      notifyCartUpdated({ revert: true, pending: false })
       setAddError("Could not add item to cart")
     } finally {
       setIsAdding(false)

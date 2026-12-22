@@ -177,7 +177,11 @@ const SiteMenu = () => {
     const mobileQuery = window.matchMedia("(max-width: 899px)")
 
     const place = () => {
-      if (open || mobileQuery.matches) {
+      if (mobileQuery.matches) {
+        return
+      }
+
+      if (open) {
         mark.style.top = ""
         return
       }
@@ -197,6 +201,166 @@ const SiteMenu = () => {
       mark.style.top = ""
     }
   }, [open])
+
+  useLayoutEffect(() => {
+    const slot = markRef.current
+    if (!slot) {
+      return
+    }
+
+    const mobileQuery = window.matchMedia("(max-width: 899px)")
+    const reduceQuery = window.matchMedia("(prefers-reduced-motion: reduce)")
+    const viewport = window.visualViewport
+    const gapProbe = document.createElement("div")
+    gapProbe.setAttribute("aria-hidden", "true")
+    gapProbe.style.cssText =
+      "position:absolute;visibility:hidden;pointer-events:none;width:0;height:var(--horse-gap, 0px)"
+    slot.appendChild(gapProbe)
+
+    let frame = 0
+    let pollFrame = 0
+    let pollUntil = 0
+    let currentTop = 0
+    let primed = false
+    let lastTime = 0
+
+    const musicStage = () => slot.closest(".music-stage")
+
+    const clearPin = () => {
+      slot.classList.remove("is-vv-pinned")
+      slot.style.position = ""
+      slot.style.top = ""
+      slot.style.bottom = ""
+      slot.style.left = ""
+      slot.style.right = ""
+      slot.style.transform = ""
+      primed = false
+      lastTime = 0
+    }
+
+    const targetTop = () => {
+      const gap = gapProbe.offsetHeight
+      const height = slot.offsetHeight
+      if (viewport) {
+        return viewport.offsetTop + viewport.height - height - gap
+      }
+
+      return window.innerHeight - height - gap
+    }
+
+    const paint = (top: number) => {
+      const music = musicStage()
+      const landscapeMusic =
+        Boolean(music) &&
+        window.matchMedia(
+          "(min-width: 520px) and (max-width: 899px) and (max-height: 520px)"
+        ).matches
+
+      slot.classList.add("is-vv-pinned")
+      slot.style.position = "fixed"
+      slot.style.top = "0px"
+      slot.style.bottom = "auto"
+      slot.style.right = "auto"
+      if (landscapeMusic) {
+        slot.style.left = "0.5rem"
+        slot.style.transform = `translate3d(0, ${top}px, 0)`
+      } else {
+        slot.style.left = "50%"
+        slot.style.transform = `translate3d(-50%, ${top}px, 0)`
+      }
+    }
+
+    const tick = (now: number) => {
+      frame = 0
+      if (!mobileQuery.matches) {
+        clearPin()
+        return
+      }
+
+      const target = targetTop()
+      const dt = lastTime ? Math.min(32, now - lastTime) : 16
+      lastTime = now
+
+      if (!primed || reduceQuery.matches) {
+        currentTop = target
+        primed = true
+      } else {
+        const delta = target - currentTop
+        if (Math.abs(delta) <= 0.4) {
+          currentTop = target
+        } else if (Math.abs(delta) < 8) {
+          // Small visual-viewport steps already track the toolbar.
+          currentTop = target
+        } else {
+          // Safari often jumps the layout first and animates the bar
+          // afterwards. Ease across those jumps so the horse slides
+          // with the chrome instead of snapping ahead of it.
+          const alpha = 1 - Math.exp(-dt / 62)
+          currentTop += delta * alpha
+          frame = requestAnimationFrame(tick)
+        }
+      }
+
+      paint(currentTop)
+    }
+
+    const wake = () => {
+      if (!frame) {
+        frame = requestAnimationFrame(tick)
+      }
+    }
+
+    const startPoll = () => {
+      pollUntil = performance.now() + 520
+      if (pollFrame) {
+        return
+      }
+
+      const poll = () => {
+        wake()
+        if (performance.now() < pollUntil) {
+          pollFrame = requestAnimationFrame(poll)
+          return
+        }
+
+        pollFrame = 0
+      }
+
+      pollFrame = requestAnimationFrame(poll)
+    }
+
+    const onViewport = () => {
+      wake()
+      startPoll()
+    }
+
+    tick(performance.now())
+    mobileQuery.addEventListener("change", onViewport)
+    reduceQuery.addEventListener("change", wake)
+    window.addEventListener("resize", onViewport)
+    window.addEventListener("scroll", onViewport, { passive: true })
+    window.addEventListener("touchmove", startPoll, { passive: true })
+    viewport?.addEventListener("resize", onViewport)
+    viewport?.addEventListener("scroll", onViewport)
+
+    return () => {
+      mobileQuery.removeEventListener("change", onViewport)
+      reduceQuery.removeEventListener("change", wake)
+      window.removeEventListener("resize", onViewport)
+      window.removeEventListener("scroll", onViewport)
+      window.removeEventListener("touchmove", startPoll)
+      viewport?.removeEventListener("resize", onViewport)
+      viewport?.removeEventListener("scroll", onViewport)
+      if (frame) {
+        cancelAnimationFrame(frame)
+      }
+      if (pollFrame) {
+        cancelAnimationFrame(pollFrame)
+      }
+      gapProbe.remove()
+      clearPin()
+    }
+  }, [])
 
   useEffect(() => {
     document.documentElement.classList.toggle("menu-open", open)
