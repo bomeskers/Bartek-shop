@@ -22,6 +22,13 @@ type SyncMemberInput = {
   last_name?: string | null
 }
 
+type SyncMemberResult = {
+  skipped: boolean
+  reason?: string
+  id?: string
+  status?: string
+}
+
 const syncMailchimpMemberStep = createStep(
   "sync-mailchimp-member",
   async (input: SyncMemberInput, { container }) => {
@@ -32,11 +39,14 @@ const syncMailchimpMemberStep = createStep(
       mailchimp = container.resolve(MAILCHIMP_MODULE)
     } catch {
       logger.info("Mailchimp is not configured. Skipping audience sync.")
-      return new StepResponse({ skipped: true, reason: "not_configured" })
+      return new StepResponse<SyncMemberResult>({
+        skipped: true,
+        reason: "not_configured",
+      })
     }
 
     const result = await mailchimp.upsertSubscribedMember(input)
-    return new StepResponse(result)
+    return new StepResponse<SyncMemberResult>(result)
   }
 )
 
