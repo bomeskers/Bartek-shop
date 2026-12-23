@@ -45,6 +45,8 @@ export default async function MerchPage(props: {
         subtitle: product.subtitle?.trim() || null,
         handle: product.handle,
         price: cheapestPrice?.calculated_price ?? null,
+        priceNumber: cheapestPrice?.calculated_price_number ?? null,
+        currencyCode: cheapestPrice?.currency_code ?? region.currency_code,
         images: getProductSlides(product),
       },
     ]

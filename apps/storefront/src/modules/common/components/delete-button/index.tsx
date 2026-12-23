@@ -8,10 +8,12 @@ const DeleteButton = ({
   id,
   children,
   className,
+  onDeleted,
 }: {
   id: string
   children?: React.ReactNode
   className?: string
+  onDeleted?: () => void
 }) => {
   const [isDeleting, setIsDeleting] = useState(false)
 
@@ -20,6 +22,7 @@ const DeleteButton = ({
     await deleteLineItem(id)
       .then((cart) => {
         notifyCartUpdated({ cart: cart ?? null })
+        onDeleted?.()
       })
       .catch((_err) => {
         setIsDeleting(false)

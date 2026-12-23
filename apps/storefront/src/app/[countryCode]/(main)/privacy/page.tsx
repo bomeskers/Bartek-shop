@@ -23,7 +23,7 @@ const Section = ({
 export default function PrivacyPage() {
   return (
     <BandPage title="Privacy policy">
-      <p>Last updated: 19 December 2026</p>
+      <p>Last updated: 23 December 2026</p>
       <p>
         This policy explains what personal data BARTEK collects through this
         website, why we use it, who we share it with, and what rights you have.
@@ -65,9 +65,14 @@ export default function PrivacyPage() {
             browser type and pages requested.
           </li>
           <li>
-            Site statistics: through Google Tag Manager, information about how
-            the site is used, such as pages visited, device type and
-            approximate location based on IP address.
+            Site statistics: through Google Tag Manager and Google Analytics,
+            information about how the site is used, such as pages visited,
+            music and video plays, merch browsing, ticket clicks, device type
+            and approximate location based on IP address.
+          </li>
+          <li>
+            Newsletter: if you tick the fan checkbox at checkout, your email
+            address and name.
           </li>
         </ul>
         <p>
@@ -100,7 +105,13 @@ export default function PrivacyPage() {
             legal obligation.
           </li>
           <li>
-            To understand how the website is used, through Google Tag Manager.
+            To understand how the website is used, through Google Tag Manager
+            and Google Analytics.
+          </li>
+          <li>
+            To send occasional BARTEK updates if you opt in at checkout. This
+            is based on your consent. You can unsubscribe at any time with the
+            link in those emails.
           </li>
         </ul>
       </Section>
@@ -108,8 +119,8 @@ export default function PrivacyPage() {
       <Section title="Cookies">
         <p>
           Cookies are small files stored in your browser. We use cookies that
-          are needed to run the shop, and Google Tag Manager may set cookies
-          for site statistics.
+          are needed to run the shop, and Google Tag Manager and Google
+          Analytics may set cookies for site statistics.
         </p>
         <ul className="list-disc pl-6 flex flex-col gap-2">
           <li>
@@ -155,9 +166,14 @@ export default function PrivacyPage() {
             to ship and track the parcel.
           </li>
           <li>
-            Google, through Google Tag Manager, and YouTube when you play a
-            video on the site. Video players use YouTube’s privacy-enhanced
-            mode, but YouTube still receives technical data when a video loads.
+            Google, through Google Tag Manager and Google Analytics, and
+            YouTube when you play a video on the site. Video players use
+            YouTube’s privacy-enhanced mode, but YouTube still receives
+            technical data when a video loads.
+          </li>
+          <li>
+            Mailchimp, if you opt in to BARTEK updates at checkout. Mailchimp
+            receives your email address and name so we can send those updates.
           </li>
           <li>
             Hosting, email and IT providers that store or process data for us.
@@ -173,10 +189,10 @@ export default function PrivacyPage() {
 
       <Section title="International transfers">
         <p>
-          Some providers, including Stripe, Google and YouTube, may process
-          data outside the European Economic Area. When that happens, the
-          transfer is based on an adequacy decision or on standard contractual
-          clauses, or another safeguard allowed by privacy law.
+          Some providers, including Stripe, Google, YouTube and Mailchimp, may
+          process data outside the European Economic Area. When that happens,
+          the transfer is based on an adequacy decision or on standard
+          contractual clauses, or another safeguard allowed by privacy law.
         </p>
       </Section>
 
@@ -195,6 +211,9 @@ export default function PrivacyPage() {
             Contact messages: for as long as needed to handle your request, and
             afterwards only if we still need them for bookings, disputes or
             legal claims.
+          </li>
+          <li>
+            Newsletter data: until you unsubscribe or ask us to delete it.
           </li>
           <li>
             Cart and login cookies: until they expire or you delete them.

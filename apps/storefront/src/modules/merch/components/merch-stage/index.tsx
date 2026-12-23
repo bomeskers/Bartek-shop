@@ -1,5 +1,9 @@
 "use client"
 
+import {
+  trackSelectItem,
+  trackViewItemList,
+} from "@lib/analytics/ecommerce"
 import { ProductSlide } from "@lib/util/product-images"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import SiteMenu from "@modules/layout/components/site-menu"
@@ -12,8 +16,19 @@ export type MerchCard = {
   subtitle: string | null
   handle: string
   price: string | null
+  priceNumber: number | null
+  currencyCode: string
   images: ProductSlide[]
 }
+
+const merchItem = (product: MerchCard, index: number) => ({
+  item_id: product.id,
+  item_name: product.title,
+  item_brand: "BARTEK",
+  price: product.priceNumber ?? undefined,
+  quantity: 1,
+  index,
+})
 
 const TAP_SLOP = 8
 const MOMENTUM_DECAY = 0.92
@@ -25,6 +40,16 @@ const menuOpen = () => Boolean(document.querySelector(".home-mark.is-open"))
 
 const MerchStage = ({ products }: { products: MerchCard[] }) => {
   const railRef = useRef<HTMLDivElement>(null)
+  const listed = useRef(false)
+
+  useEffect(() => {
+    if (listed.current) {
+      return
+    }
+
+    listed.current = true
+    trackViewItemList(products.map(merchItem))
+  }, [products])
 
   useEffect(() => {
     const rail = railRef.current
@@ -193,7 +218,7 @@ const MerchStage = ({ products }: { products: MerchCard[] }) => {
       </div>
       <div className="merch-window">
         <div ref={railRef} className="merch-rail" aria-label="Merch">
-          {products.map((product) => (
+          {products.map((product, index) => (
             <article key={product.id} className="merch-card">
               <ProductImageSlider
                 images={product.images}
@@ -201,10 +226,12 @@ const MerchStage = ({ products }: { products: MerchCard[] }) => {
                 href={`/products/${product.handle}`}
                 imageClassName="merch-card__image"
                 className="merch-card__slider"
+                onNavigate={() => trackSelectItem(merchItem(product, index))}
               />
               <LocalizedClientLink
                 href={`/products/${product.handle}`}
                 className="merch-card__meta"
+                onClick={() => trackSelectItem(merchItem(product, index))}
               >
                 <span className="merch-card__copy">
                   <span className="merch-card__title">{product.title}</span>

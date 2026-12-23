@@ -18,6 +18,7 @@ type ProductImageSliderProps = {
   imageClassName?: string
   enableSwipe?: boolean
   className?: string
+  onNavigate?: () => void
 }
 
 type SliderSelection = {
@@ -60,6 +61,7 @@ const ProductImageSlider = ({
   imageClassName,
   enableSwipe = false,
   className,
+  onNavigate,
 }: ProductImageSliderProps) => {
   const imageKey = images.map((image) => image.id).join("|")
   const count = images.length
@@ -226,6 +228,7 @@ const ProductImageSlider = ({
           href={href}
           className="product-slider__media"
           aria-label={alt}
+          onClick={onNavigate}
         >
           {media}
         </LocalizedClientLink>

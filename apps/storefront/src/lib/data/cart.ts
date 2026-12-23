@@ -2,6 +2,7 @@
 
 import { sdk } from "@lib/config"
 import medusaError from "@lib/util/medusa-error"
+import { NEWSLETTER_OPT_IN_KEY } from "@lib/util/newsletter"
 import { HttpTypes } from "@medusajs/types"
 import { revalidateTag } from "next/cache"
 import { redirect } from "next/navigation"
@@ -23,10 +24,10 @@ import { getLocale } from "./locale-actions"
  * @returns The cart object if found, or null if not found.
  */
 const STORE_CART_FIELDS =
-  "*items, *region, *items.product, *items.variant, *items.thumbnail, *items.metadata, +items.total, +items.original_total, +item_total, +item_subtotal, +item_tax_total, +shipping_total, +tax_total, +discount_total, +total, *promotions, *shipping_address, *billing_address, email, currency_code, customer_id, *shipping_methods, +shipping_methods.name, +shipping_methods.amount, +shipping_methods.total, +shipping_methods.is_tax_inclusive, +shipping_methods.shipping_option_id, *payment_collection.payment_sessions"
+  "*items, *region, *items.product, *items.variant, *items.thumbnail, *items.metadata, metadata, +items.total, +items.original_total, +item_total, +item_subtotal, +item_tax_total, +shipping_total, +tax_total, +discount_total, +total, *promotions, *shipping_address, *billing_address, email, currency_code, customer_id, *shipping_methods, +shipping_methods.name, +shipping_methods.amount, +shipping_methods.total, +shipping_methods.is_tax_inclusive, +shipping_methods.shipping_option_id, *payment_collection.payment_sessions"
 
 const CHECKOUT_CART_FIELDS =
-  "id,email,currency_code,customer_id,region_id,*region,*region.countries,*items,*items.variant,*items.variant.product,*items.thumbnail,+items.total,+items.original_total,+item_total,+item_subtotal,+item_tax_total,+shipping_total,+tax_total,+discount_total,+total,*promotions,*shipping_address,*billing_address,*shipping_methods,+shipping_methods.name,+shipping_methods.amount,+shipping_methods.total,+shipping_methods.is_tax_inclusive,+shipping_methods.shipping_option_id,*payment_collection,*payment_collection.payment_sessions"
+  "id,email,metadata,currency_code,customer_id,region_id,*region,*region.countries,*items,*items.variant,*items.variant.product,*items.thumbnail,+items.total,+items.original_total,+item_total,+item_subtotal,+item_tax_total,+shipping_total,+tax_total,+discount_total,+total,*promotions,*shipping_address,*billing_address,*shipping_methods,+shipping_methods.name,+shipping_methods.amount,+shipping_methods.total,+shipping_methods.is_tax_inclusive,+shipping_methods.shipping_option_id,*payment_collection,*payment_collection.payment_sessions"
 
 const retrieveCartCached = cache(async (cartId?: string, fields?: string) => {
   const id = cartId || (await getCartId())
@@ -424,9 +425,14 @@ export async function setAddresses(currentState: unknown, formData: FormData) {
     if (!formData) {
       throw new Error("No form data found when setting addresses")
     }
-    const cartId = getCartId()
+    const cartId = await getCartId()
     if (!cartId) {
       throw new Error("No existing cart found when setting addresses")
+    }
+
+    const cart = await retrieveCart(cartId, "id,metadata")
+    if (!cart) {
+      throw new Error("Could not load the cart when setting addresses")
     }
 
     const data = {
@@ -443,6 +449,10 @@ export async function setAddresses(currentState: unknown, formData: FormData) {
         phone: formData.get("shipping_address.phone"),
       },
       email: formData.get("email"),
+      metadata: {
+        ...(cart.metadata ?? {}),
+        [NEWSLETTER_OPT_IN_KEY]: formData.get("newsletter_opt_in") === "on",
+      },
     } as HttpTypes.StoreUpdateCart
 
     const sameAsBilling = formData.get("same_as_billing")

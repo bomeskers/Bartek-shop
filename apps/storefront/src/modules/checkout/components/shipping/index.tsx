@@ -2,6 +2,7 @@
 import { Radio, RadioGroup } from "@headlessui/react"
 import { setShippingMethod } from "@lib/data/cart"
 import { calculatePriceForShippingOption } from "@lib/data/fulfillment"
+import { trackAddShippingInfo } from "@lib/analytics/ecommerce"
 import { notifyCartUpdated } from "@lib/util/cart-events"
 import { convertToLocale } from "@lib/util/money"
 import { CheckCircleSolid, Loader } from "@medusajs/icons"
@@ -122,6 +123,10 @@ const Shipping: React.FC<ShippingProps> = ({
   }
 
   const handleSubmit = () => {
+    const selected = availableShippingMethods?.find(
+      (method) => method.id === shippingMethodId
+    )
+    trackAddShippingInfo(cart, selected?.name)
     router.push(pathname + "?step=payment", { scroll: false })
   }
 

@@ -1,4 +1,5 @@
 import { showDateParts, type Show } from "@lib/data/shows"
+import TrackedLink from "@modules/analytics/components/tracked-link"
 import { type CSSProperties } from "react"
 
 const rowVars = (index: number) => ({ "--i": index }) as CSSProperties
@@ -36,13 +37,25 @@ export default function ShowsStage({
         </section>
       ) : null}
       <p className="shows-note">
-        <a href="https://www.instagram.com/bartekholland" target="_blank" rel="noreferrer">
+        <TrackedLink
+          href="https://www.instagram.com/bartekholland"
+          target="_blank"
+          rel="noreferrer"
+          eventName="outbound_click"
+          eventParams={{ link_type: "instagram" }}
+        >
           Instagram
-        </a>
+        </TrackedLink>
         {" · "}
-        <a href="https://www.facebook.com/bartekholland" target="_blank" rel="noreferrer">
+        <TrackedLink
+          href="https://www.facebook.com/bartekholland"
+          target="_blank"
+          rel="noreferrer"
+          eventName="outbound_click"
+          eventParams={{ link_type: "facebook" }}
+        >
           Facebook
-        </a>
+        </TrackedLink>
       </p>
     </div>
   )
@@ -115,9 +128,20 @@ function ShowCopy({ show, quiet }: { show: Show; quiet?: boolean }) {
             </span>
           ))}
           {href ? (
-            <a href={href} target="_blank" rel="noreferrer">
+            <TrackedLink
+              href={href}
+              target="_blank"
+              rel="noreferrer"
+              eventName="ticket_click"
+              eventParams={{
+                show_id: show.id,
+                show_city: show.city,
+                show_venue: show.venueName,
+                link_type: show.ticketUrl ? "tickets" : "details",
+              }}
+            >
               {show.ticketUrl ? "Tickets" : "Details"}
-            </a>
+            </TrackedLink>
           ) : null}
         </p>
       ) : null}

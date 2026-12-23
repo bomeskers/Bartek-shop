@@ -7,6 +7,7 @@ import SignInPrompt from "../components/sign-in-prompt"
 import Divider from "@modules/common/components/divider"
 import { HttpTypes } from "@medusajs/types"
 import { useCartState } from "../components/cart-state"
+import ViewCartTracker from "@modules/analytics/components/view-cart-tracker"
 
 const CartTemplate = ({
   customer,
@@ -17,6 +18,7 @@ const CartTemplate = ({
 
   return (
     <div className="cart-page copy-page" data-testid="cart-container">
+      <ViewCartTracker cart={cart} />
       {cart?.items?.length ? (
         <div className="commerce-cart">
           <div className="flex flex-col">

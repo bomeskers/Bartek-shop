@@ -2,6 +2,11 @@
 
 import { Table, Text, clx } from "@modules/common/components/ui"
 import { updateLineItem } from "@lib/data/cart"
+import {
+  lineItemToAnalytics,
+  trackAddToCart,
+  trackRemoveFromCart,
+} from "@lib/analytics/ecommerce"
 import { notifyCartUpdated } from "@lib/util/cart-events"
 import { HttpTypes } from "@medusajs/types"
 import CartItemSelect from "@modules/cart/components/cart-item-select"
@@ -36,6 +41,15 @@ const Item = ({ item, type = "full", currencyCode }: ItemProps) => {
       .then((cart) => {
         if (cart) {
           notifyCartUpdated({ cart })
+          const delta = quantity - item.quantity
+          if (delta > 0) {
+            trackAddToCart(lineItemToAnalytics(item, delta), currencyCode)
+          } else if (delta < 0) {
+            trackRemoveFromCart(
+              lineItemToAnalytics(item, Math.abs(delta)),
+              currencyCode
+            )
+          }
         }
       })
       .catch((err) => {
@@ -81,7 +95,13 @@ const Item = ({ item, type = "full", currencyCode }: ItemProps) => {
       {type === "full" && (
         <Table.Cell>
           <div className="flex gap-2 items-center w-28">
-            <DeleteButton id={item.id} data-testid="product-delete-button" />
+            <DeleteButton
+              id={item.id}
+              data-testid="product-delete-button"
+              onDeleted={() =>
+                trackRemoveFromCart(lineItemToAnalytics(item), currencyCode)
+              }
+            />
             <CartItemSelect
               value={item.quantity}
               onChange={(value) => changeQuantity(parseInt(value.target.value))}

@@ -1,5 +1,6 @@
 import { getRelease } from "@lib/content/releases"
 import { getBaseURL } from "@lib/util/env"
+import AnalyticsListener from "@modules/analytics/components/analytics-listener"
 import GoogleTagManager from "@modules/layout/components/google-tag-manager"
 import PageTransition from "@modules/layout/components/page-transition"
 import { PlayerProvider } from "@modules/music/player-context"
@@ -95,6 +96,7 @@ export default function RootLayout(props: { children: React.ReactNode }) {
       </head>
       <body className="bg-black font-sans text-[#f4f1ea]">
         <GoogleTagManager />
+        <AnalyticsListener />
         <PlayerProvider>
           <main className="relative">
             <PageTransition>{props.children}</PageTransition>

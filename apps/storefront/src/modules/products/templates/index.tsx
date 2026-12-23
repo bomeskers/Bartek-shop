@@ -1,6 +1,7 @@
 import { HttpTypes } from "@medusajs/types"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import SiteMenu from "@modules/layout/components/site-menu"
+import ViewItem from "@modules/analytics/components/view-item"
 import ProductActions from "@modules/products/components/product-actions"
 import ProductPhoto from "@modules/products/components/product-photo"
 import { notFound } from "next/navigation"
@@ -19,6 +20,7 @@ const ProductTemplate = ({ product, region }: ProductTemplateProps) => {
 
   return (
     <div className="product-page relative h-full w-full overflow-hidden bg-black text-[#f4f1ea]">
+      <ViewItem product={product} region={region} />
       <div className="product-wordmark-bar pointer-events-none absolute inset-x-0 top-0 z-10 flex h-[13vh] min-h-20 items-center justify-center">
         <LocalizedClientLink
           href="/"

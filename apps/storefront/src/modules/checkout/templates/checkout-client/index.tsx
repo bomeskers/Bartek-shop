@@ -4,6 +4,7 @@ import { HttpTypes } from "@medusajs/types"
 import { CheckoutCartProvider } from "@modules/checkout/components/checkout-cart"
 import PaymentWrapper from "@modules/checkout/components/payment-wrapper"
 import CheckoutForm from "@modules/checkout/templates/checkout-form"
+import CheckoutTracker from "@modules/analytics/components/checkout-tracker"
 import CheckoutSummary from "@modules/checkout/templates/checkout-summary"
 
 const CheckoutClient = ({
@@ -23,6 +24,7 @@ const CheckoutClient = ({
       shippingMethods={shippingMethods}
       paymentMethods={paymentMethods}
     >
+      <CheckoutTracker cart={cart} />
       <div className="checkout-page copy-page" data-testid="checkout-container">
         <div className="pb-10">
           <h1>Checkout</h1>

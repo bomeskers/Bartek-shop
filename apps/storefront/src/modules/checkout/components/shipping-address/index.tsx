@@ -1,3 +1,7 @@
+import {
+  isNewsletterOptIn,
+  NEWSLETTER_OPT_IN_LABEL,
+} from "@lib/util/newsletter"
 import { HttpTypes } from "@medusajs/types"
 import { Container } from "@modules/common/components/ui"
 import Checkbox from "@modules/common/components/checkbox"
@@ -30,6 +34,9 @@ const ShippingAddress = ({
     "shipping_address.phone": cart?.shipping_address?.phone || "",
     email: cart?.email || "",
   })
+  const [newsletterOptIn, setNewsletterOptIn] = useState(
+    isNewsletterOptIn(cart?.metadata)
+  )
 
   const countriesInRegion = useMemo(
     () => cart?.region?.countries?.map((c) => c.iso_2),
@@ -80,6 +87,8 @@ const ShippingAddress = ({
     if (cart && !cart.email && customer?.email) {
       setFormAddress(undefined, customer.email)
     }
+
+    setNewsletterOptIn(isNewsletterOptIn(cart?.metadata))
   }, [cart]) // Add cart as a dependency
 
   const handleChange = (
@@ -213,6 +222,24 @@ const ShippingAddress = ({
           onChange={handleChange}
           data-testid="shipping-phone-input"
         />
+      </div>
+      <div className="mb-4">
+        <label
+          htmlFor="newsletter-opt-in"
+          className="flex items-start gap-2 txt-medium text-ui-fg-base"
+        >
+          <input
+            id="newsletter-opt-in"
+            name="newsletter_opt_in"
+            type="checkbox"
+            value="on"
+            checked={newsletterOptIn}
+            onChange={(event) => setNewsletterOptIn(event.target.checked)}
+            data-testid="newsletter-opt-in-checkbox"
+            className="mt-1 h-4 w-4 rounded border-gray-300 text-gray-900 focus:ring-gray-900"
+          />
+          <span>{NEWSLETTER_OPT_IN_LABEL}</span>
+        </label>
       </div>
     </>
   )

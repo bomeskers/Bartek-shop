@@ -1,6 +1,7 @@
 import { Metadata } from "next"
 
 import { SOCIALS } from "@lib/content/bartek"
+import TrackedLink from "@modules/analytics/components/tracked-link"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 
 const SOCIAL_LINKS = SOCIALS.filter(
@@ -19,7 +20,13 @@ export default function ContactPage() {
         <section className="contact-row" style={{ "--i": 0 }}>
           <h2>Bookings</h2>
           <div className="contact-meta">
-            <a href="mailto:bartekholland@gmail.com">bartekholland@gmail.com</a>
+            <TrackedLink
+              href="mailto:bartekholland@gmail.com"
+              eventName="contact_click"
+              eventParams={{ link_type: "email" }}
+            >
+              bartekholland@gmail.com
+            </TrackedLink>
           </div>
         </section>
         <section className="contact-row" style={{ "--i": 1 }}>
@@ -27,31 +34,57 @@ export default function ContactPage() {
           <div className="contact-meta">
             <span>Suburban Records</span>
             <span>Ronald Draijer</span>
-            <a href="mailto:infodesk@suburban.nl">infodesk@suburban.nl</a>
-            <a href="tel:+31235445250">+31 (0)23-54 45 250</a>
-            <a href="https://www.suburban.nl" target="_blank" rel="noreferrer">
+            <TrackedLink
+              href="mailto:infodesk@suburban.nl"
+              eventName="contact_click"
+              eventParams={{ link_type: "email_suburban" }}
+            >
+              infodesk@suburban.nl
+            </TrackedLink>
+            <TrackedLink
+              href="tel:+31235445250"
+              eventName="contact_click"
+              eventParams={{ link_type: "phone" }}
+            >
+              +31 (0)23-54 45 250
+            </TrackedLink>
+            <TrackedLink
+              href="https://www.suburban.nl"
+              target="_blank"
+              rel="noreferrer"
+              eventName="outbound_click"
+              eventParams={{ link_type: "suburban" }}
+            >
               suburban.nl
-            </a>
+            </TrackedLink>
           </div>
         </section>
         <section className="contact-row" style={{ "--i": 2 }}>
           <h2>Other</h2>
           <div className="contact-meta">
-            <a href="mailto:bartekholland@gmail.com">bartekholland@gmail.com</a>
+            <TrackedLink
+              href="mailto:bartekholland@gmail.com"
+              eventName="contact_click"
+              eventParams={{ link_type: "email" }}
+            >
+              bartekholland@gmail.com
+            </TrackedLink>
           </div>
         </section>
         <section className="contact-row" style={{ "--i": 3 }}>
           <h2>Social</h2>
           <div className="contact-meta">
             {SOCIAL_LINKS.map((item) => (
-              <a
+              <TrackedLink
                 key={item.href}
                 href={item.href}
                 target="_blank"
                 rel="noreferrer"
+                eventName="outbound_click"
+                eventParams={{ link_type: item.label.toLowerCase() }}
               >
                 {item.label}
-              </a>
+              </TrackedLink>
             ))}
           </div>
         </section>

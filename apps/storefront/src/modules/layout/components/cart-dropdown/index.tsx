@@ -1,11 +1,6 @@
 "use client"
 
-import {
-  Popover,
-  PopoverButton,
-  PopoverPanel,
-  Transition,
-} from "@headlessui/react"
+import { Dialog, Transition } from "@headlessui/react"
 import { retrieveHeaderCart } from "@lib/data/cart"
 import {
   applyOptimisticCartItem,
@@ -22,7 +17,14 @@ import LineItemPrice from "@modules/common/components/line-item-price"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import Thumbnail from "@modules/products/components/thumbnail"
 import { usePathname } from "next/navigation"
-import { Fragment, useCallback, useEffect, useRef, useState } from "react"
+import {
+  Fragment,
+  MouseEvent,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from "react"
 
 const countItems = (cart?: HttpTypes.StoreCart | null) =>
   cart?.items?.reduce((acc, item) => acc + item.quantity, 0) || 0
@@ -39,28 +41,16 @@ const CartDropdown = ({
   const cartState = clientCart !== undefined ? clientCart : serverCart
   const [cartDropdownOpen, setCartDropdownOpen] = useState(false)
   const [isCartUpdating, setIsCartUpdating] = useState(false)
-  const rootRef = useRef<HTMLDivElement>(null)
   const dismissedRef = useRef(false)
-  const activeTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(
-    undefined
-  )
 
-  const clearActiveTimer = useCallback(() => {
-    if (activeTimerRef.current) {
-      clearTimeout(activeTimerRef.current)
-      activeTimerRef.current = undefined
-    }
-  }, [])
-
-  const open = () => {
+  const open = useCallback(() => {
     dismissedRef.current = false
     setCartDropdownOpen(true)
-  }
+  }, [])
   const close = useCallback(() => {
     dismissedRef.current = true
-    clearActiveTimer()
     setCartDropdownOpen(false)
-  }, [clearActiveTimer])
+  }, [])
 
   const totalItems = countItems(cartState)
 
@@ -73,21 +63,16 @@ const CartDropdown = ({
   const cartVersionRef = useRef(0)
   const pathname = usePathname()
   const pathnameRef = useRef(pathname)
+  const previousPathnameRef = useRef(pathname)
 
   useEffect(() => {
     pathnameRef.current = pathname
+
+    if (previousPathnameRef.current !== pathname) {
+      previousPathnameRef.current = pathname
+      setCartDropdownOpen(false)
+    }
   }, [pathname])
-
-  const timedOpen = () => {
-    clearActiveTimer()
-    open()
-    activeTimerRef.current = setTimeout(close, 5000)
-  }
-
-  const openAndCancel = () => {
-    clearActiveTimer()
-    open()
-  }
 
   useEffect(() => {
     let cancelled = false
@@ -113,7 +98,7 @@ const CartDropdown = ({
           setIsCartUpdating(false)
 
           if (shouldOpen && !dismissedRef.current) {
-            timedOpen()
+            open()
           }
         })
         .catch(() => {
@@ -156,7 +141,7 @@ const CartDropdown = ({
           detail.openDropdown &&
           !pathnameRef.current.includes("/cart")
         ) {
-          timedOpen()
+          open()
         }
         return
       }
@@ -176,7 +161,7 @@ const CartDropdown = ({
         setIsCartUpdating(false)
 
         if (shouldOpen && !dismissedRef.current) {
-          timedOpen()
+          open()
         }
         return
       }
@@ -189,219 +174,221 @@ const CartDropdown = ({
       cancelled = true
       window.removeEventListener(CART_UPDATED_EVENT, onCartUpdated)
     }
-    // timedOpen is recreated each render; the listener should stay mounted.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [open])
 
-  // Clean up the timer when the component unmounts
-  useEffect(() => {
-    return () => {
-      clearActiveTimer()
-    }
-  }, [clearActiveTimer])
-
-  useEffect(() => {
-    if (!cartDropdownOpen) {
+  const onCartClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey ||
+      event.button !== 0
+    ) {
       return
     }
 
-    const onPointerDown = (event: Event) => {
-      if (!rootRef.current?.contains(event.target as Node)) {
-        close()
-      }
+    event.preventDefault()
+    if (cartDropdownOpen) {
+      close()
+      return
     }
 
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        close()
-      }
-    }
-
-    document.addEventListener("pointerdown", onPointerDown)
-    document.addEventListener("click", onPointerDown)
-    document.addEventListener("keydown", onKeyDown)
-
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown)
-      document.removeEventListener("click", onPointerDown)
-      document.removeEventListener("keydown", onKeyDown)
-    }
-  }, [cartDropdownOpen, close])
+    open()
+  }
 
   return (
-    <div
-      ref={rootRef}
-      className="h-full z-50"
-      onMouseEnter={openAndCancel}
-      onMouseLeave={close}
-    >
-      <Popover className="relative h-full">
-        <PopoverButton className="header-tools__trigger h-full">
-          <LocalizedClientLink
-            className="header-tools__cart"
-            href="/cart"
-            data-testid="nav-cart-link"
-          >
-            Cart ({totalItems})
-          </LocalizedClientLink>
-        </PopoverButton>
-        <Transition
-          show={cartDropdownOpen}
-          as={Fragment}
-          enter="transition ease-out duration-200"
-          enterFrom="opacity-0 translate-y-1"
-          enterTo="opacity-100 translate-y-0"
-          leave="transition ease-in duration-150"
-          leaveFrom="opacity-100 translate-y-0"
-          leaveTo="opacity-0 translate-y-1"
+    <>
+      <LocalizedClientLink
+        className="header-tools__cart"
+        href="/cart"
+        data-testid="nav-cart-link"
+        aria-expanded={cartDropdownOpen}
+        aria-controls="mini-cart-drawer"
+        onClick={onCartClick}
+      >
+        Cart ({totalItems})
+      </LocalizedClientLink>
+      <Transition appear show={cartDropdownOpen} as={Fragment}>
+        <Dialog
+          as="div"
+          id="mini-cart-drawer"
+          className="mini-cart-drawer"
+          onClose={close}
         >
-          <PopoverPanel
-            static
-            className="mini-cart absolute right-0 top-[calc(100%+12px)]"
-            data-testid="nav-cart-dropdown"
+          <Transition.Child
+            as={Fragment}
+            enter="mini-cart-drawer__veil-motion"
+            enterFrom="opacity-0"
+            enterTo="opacity-100"
+            leave="mini-cart-drawer__veil-motion"
+            leaveFrom="opacity-100"
+            leaveTo="opacity-0"
           >
-            <div className="mini-cart__head">
-              <h3 className="mini-cart__title">Cart</h3>
-              <button
-                type="button"
-                className="mini-cart__close"
-                onClick={close}
-                aria-label="Close cart"
-                data-testid="close-cart-dropdown"
+            <div className="mini-cart-drawer__veil" onClick={close} />
+          </Transition.Child>
+
+          <div className="mini-cart-drawer__viewport">
+            <Transition.Child
+              as={Fragment}
+              enter="mini-cart-drawer__panel-motion"
+              enterFrom="translate-x-full"
+              enterTo="translate-x-0"
+              leave="mini-cart-drawer__panel-motion"
+              leaveFrom="translate-x-0"
+              leaveTo="translate-x-full"
+            >
+              <Dialog.Panel
+                className="mini-cart"
+                data-testid="nav-cart-dropdown"
               >
-                <XMark />
-              </button>
-            </div>
-            {cartState && cartState.items?.length ? (
-              <>
-                <div className="mini-cart__list overflow-y-scroll no-scrollbar">
-                  {cartState.items
-                    .sort((a, b) => {
-                      return (a.created_at ?? "") > (b.created_at ?? "")
-                        ? -1
-                        : 1
-                    })
-                    .map((item) => (
-                      <div
-                        className="mini-cart__item"
-                        key={item.id}
-                        data-testid="cart-item"
-                      >
-                        <LocalizedClientLink
-                          href={`/products/${item.product_handle}`}
-                          className="mini-cart__thumb"
-                        >
-                          <Thumbnail
-                            thumbnail={item.thumbnail}
-                            images={item.variant?.product?.images}
-                            size="square"
-                          />
-                        </LocalizedClientLink>
-                        <div className="mini-cart__info">
-                          <div className="mini-cart__row">
-                            <div className="mini-cart__meta">
-                              <h3 className="mini-cart__item-title">
-                                <LocalizedClientLink
-                                  href={`/products/${item.product_handle}`}
-                                  data-testid="product-link"
+                <div className="mini-cart__head">
+                  <Dialog.Title className="mini-cart__title">Cart</Dialog.Title>
+                  <button
+                    type="button"
+                    className="mini-cart__close"
+                    onClick={close}
+                    aria-label="Close cart"
+                    data-testid="close-cart-dropdown"
+                  >
+                    <XMark />
+                  </button>
+                </div>
+                {cartState && cartState.items?.length ? (
+                  <>
+                    <div className="mini-cart__list overflow-y-scroll no-scrollbar">
+                      {cartState.items
+                        .sort((a, b) => {
+                          return (a.created_at ?? "") > (b.created_at ?? "")
+                            ? -1
+                            : 1
+                        })
+                        .map((item) => (
+                          <div
+                            className="mini-cart__item"
+                            key={item.id}
+                            data-testid="cart-item"
+                          >
+                            <LocalizedClientLink
+                              href={`/products/${item.product_handle}`}
+                              className="mini-cart__thumb"
+                              onClick={close}
+                            >
+                              <Thumbnail
+                                thumbnail={item.thumbnail}
+                                images={item.variant?.product?.images}
+                                size="square"
+                              />
+                            </LocalizedClientLink>
+                            <div className="mini-cart__info">
+                              <div className="mini-cart__row">
+                                <div className="mini-cart__meta">
+                                  <h3 className="mini-cart__item-title">
+                                    <LocalizedClientLink
+                                      href={`/products/${item.product_handle}`}
+                                      data-testid="product-link"
+                                      onClick={close}
+                                    >
+                                      {item.title}
+                                    </LocalizedClientLink>
+                                  </h3>
+                                  <LineItemOptions
+                                    variant={item.variant}
+                                    data-testid="cart-item-variant"
+                                    data-value={item.variant}
+                                  />
+                                  <span
+                                    className="mini-cart__qty"
+                                    data-testid="cart-item-quantity"
+                                    data-value={item.quantity}
+                                  >
+                                    Quantity: {item.quantity}
+                                  </span>
+                                </div>
+                                <div className="mini-cart__price">
+                                  <LineItemPrice
+                                    item={item}
+                                    style="tight"
+                                    currencyCode={cartState.currency_code}
+                                  />
+                                </div>
+                              </div>
+                              {item.id.startsWith("optimistic-") ? null : (
+                                <DeleteButton
+                                  id={item.id}
+                                  className="mt-1"
+                                  data-testid="cart-item-remove-button"
                                 >
-                                  {item.title}
-                                </LocalizedClientLink>
-                              </h3>
-                              <LineItemOptions
-                                variant={item.variant}
-                                data-testid="cart-item-variant"
-                                data-value={item.variant}
-                              />
-                              <span
-                                className="mini-cart__qty"
-                                data-testid="cart-item-quantity"
-                                data-value={item.quantity}
-                              >
-                                Quantity: {item.quantity}
-                              </span>
-                            </div>
-                            <div className="mini-cart__price">
-                              <LineItemPrice
-                                item={item}
-                                style="tight"
-                                currencyCode={cartState.currency_code}
-                              />
+                                  Remove
+                                </DeleteButton>
+                              )}
                             </div>
                           </div>
-                          {item.id.startsWith("optimistic-") ? null : (
-                            <DeleteButton
-                              id={item.id}
-                              className="mt-1"
-                              data-testid="cart-item-remove-button"
-                            >
-                              Remove
-                            </DeleteButton>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                </div>
-                <div className="mini-cart__foot">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-ui-fg-base font-semibold">
-                      Subtotal{" "}
-                      <span className="font-normal">(incl. btw)</span>
-                    </span>
-                    <span
-                      className="text-large-semi"
-                      data-testid="cart-subtotal"
-                      data-value={subtotal}
-                    >
-                      {convertToLocale({
-                        amount: subtotal,
-                        currency_code: cartState.currency_code,
-                      })}
-                    </span>
-                  </div>
-                  {isCartUpdating ? (
-                    <div className="mini-cart__cta">
-                      <Button
-                        className="w-full"
-                        size="large"
-                        isLoading
-                        data-testid="go-to-cart-button"
-                      >
-                        Go to cart
-                      </Button>
+                        ))}
                     </div>
-                  ) : (
-                    <LocalizedClientLink href="/cart" className="mini-cart__cta">
-                      <Button
-                        className="w-full"
-                        size="large"
-                        data-testid="go-to-cart-button"
-                      >
-                        Go to cart
-                      </Button>
-                    </LocalizedClientLink>
-                  )}
-                </div>
-              </>
-            ) : (
-              <div>
-                <div className="mini-cart__empty">
-                  <span>Your shopping bag is empty.</span>
-                  <div>
-                    <LocalizedClientLink href="/merch">
-                      <>
-                        <span className="sr-only">Go to merch page</span>
-                        <Button onClick={close}>Explore products</Button>
-                      </>
-                    </LocalizedClientLink>
+                    <div className="mini-cart__foot">
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="text-ui-fg-base font-semibold">
+                          Subtotal{" "}
+                          <span className="font-normal">(incl. btw)</span>
+                        </span>
+                        <span
+                          className="text-large-semi"
+                          data-testid="cart-subtotal"
+                          data-value={subtotal}
+                        >
+                          {convertToLocale({
+                            amount: subtotal,
+                            currency_code: cartState.currency_code,
+                          })}
+                        </span>
+                      </div>
+                      {isCartUpdating ? (
+                        <div className="mini-cart__cta">
+                          <Button
+                            className="w-full"
+                            size="large"
+                            isLoading
+                            data-testid="go-to-cart-button"
+                          >
+                            Go to cart
+                          </Button>
+                        </div>
+                      ) : (
+                        <LocalizedClientLink
+                          href="/cart"
+                          className="mini-cart__cta"
+                          onClick={close}
+                        >
+                          <Button
+                            className="w-full"
+                            size="large"
+                            data-testid="go-to-cart-button"
+                          >
+                            Go to cart
+                          </Button>
+                        </LocalizedClientLink>
+                      )}
+                    </div>
+                  </>
+                ) : (
+                  <div className="mini-cart__empty">
+                    <span>Your shopping bag is empty.</span>
+                    <div>
+                      <LocalizedClientLink href="/merch" onClick={close}>
+                        <>
+                          <span className="sr-only">Go to merch page</span>
+                          <Button onClick={close}>Explore products</Button>
+                        </>
+                      </LocalizedClientLink>
+                    </div>
                   </div>
-                </div>
-              </div>
-            )}
-          </PopoverPanel>
-        </Transition>
-      </Popover>
-    </div>
+                )}
+              </Dialog.Panel>
+            </Transition.Child>
+          </div>
+        </Dialog>
+      </Transition>
+    </>
   )
 }
 

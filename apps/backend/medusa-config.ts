@@ -17,10 +17,21 @@ const sendcloudKey = process.env.SENDCLOUD_API_KEY
 const sendcloudSecret = process.env.SENDCLOUD_API_SECRET
 const resendKey = process.env.RESEND_API_KEY
 const resendFrom = process.env.RESEND_FROM_EMAIL
+const mailchimpKey = process.env.MAILCHIMP_API_KEY
+const mailchimpAudienceId = process.env.MAILCHIMP_AUDIENCE_ID
 
 if (process.env.NODE_ENV === "production" && !resendKey) {
   console.error(
     "RESEND_API_KEY is missing. Shop emails will not be sent until it is set."
+  )
+}
+
+if (
+  process.env.NODE_ENV === "production" &&
+  (!mailchimpKey || !mailchimpAudienceId)
+) {
+  console.error(
+    "MAILCHIMP_API_KEY or MAILCHIMP_AUDIENCE_ID is missing. Newsletter opt-ins will not sync until they are set."
   )
 }
 
@@ -173,6 +184,19 @@ const notificationModule = [
   },
 ]
 
+const mailchimpModule =
+  mailchimpKey && mailchimpAudienceId
+    ? [
+        {
+          resolve: "./src/modules/mailchimp",
+          options: {
+            api_key: mailchimpKey,
+            audience_id: mailchimpAudienceId,
+          },
+        },
+      ]
+    : []
+
 const fileModule = s3Bucket
   ? [
       {
@@ -248,5 +272,6 @@ module.exports = defineConfig({
     ...notificationModule,
     ...fileModule,
     ...fulfillmentModule,
+    ...mailchimpModule,
   ],
 })

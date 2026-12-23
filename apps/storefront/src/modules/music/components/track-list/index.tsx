@@ -1,6 +1,7 @@
 "use client"
 
 import type { Release } from "@lib/content/releases"
+import TrackedLink from "@modules/analytics/components/tracked-link"
 import { usePlayer } from "@modules/music/player-context"
 
 const SPOTIFY_ARTIST_URL =
@@ -36,15 +37,17 @@ export default function TrackList({ release }: { release: Release }) {
         <span>
           {release.kind} · {release.year}
         </span>
-        <a
+        <TrackedLink
           className="music-follow"
           href={SPOTIFY_ARTIST_URL}
           target="_blank"
           rel="noreferrer"
+          eventName="outbound_click"
+          eventParams={{ link_type: "spotify" }}
         >
           <SpotifyMark />
           Follow on Spotify
-        </a>
+        </TrackedLink>
       </div>
       <ol aria-label={`${release.title} tracklist`}>
         {release.tracks.map((track, index) => {

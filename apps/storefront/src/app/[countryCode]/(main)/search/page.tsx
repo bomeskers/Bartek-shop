@@ -3,6 +3,7 @@ import { notFound } from "next/navigation"
 
 import { listProducts } from "@lib/data/products"
 import { getRegion } from "@lib/data/regions"
+import SearchTracker from "@modules/analytics/components/search-tracker"
 import ProductPreview from "@modules/products/components/product-preview"
 import SearchForm from "@modules/search/components/search-form"
 
@@ -42,6 +43,7 @@ export default async function SearchPage(props: Props) {
 
   return (
     <div className="content-container py-6" data-testid="search-container">
+      <SearchTracker query={query} resultCount={response.count} />
       <h1 className="text-2xl-semi mb-6">
         {query ? `Search results for "${query}"` : "Search"}
       </h1>

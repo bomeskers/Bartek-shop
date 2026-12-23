@@ -1,5 +1,6 @@
 "use client"
 
+import { pushDataLayer } from "@lib/analytics/data-layer"
 import type { Release } from "@lib/content/releases"
 import {
   createContext,
@@ -9,6 +10,21 @@ import {
   useRef,
   useState,
 } from "react"
+
+const trackMusic = (
+  event: "music_play" | "music_pause" | "music_complete",
+  release: Release,
+  index: number
+) => {
+  const track = release.tracks[index]
+  pushDataLayer({
+    event,
+    release_slug: release.slug,
+    release_title: release.title,
+    track_title: track?.title,
+    track_index: index,
+  })
+}
 
 type Selection = { release: Release; index: number }
 type Playback = "loading" | "playing" | "paused" | "error"
@@ -45,6 +61,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     }
     setCurrent({ release, index })
     setStatus("loading")
+    trackMusic("music_play", release, index)
     // Start in the click handler so mobile browsers retain user activation.
     element.play().catch((error: DOMException) => {
       // Switching tracks or pausing can interrupt a pending play request.
@@ -66,6 +83,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       current.index === index
     ) {
       element.pause()
+      trackMusic("music_pause", release, index)
     } else {
       play(release, index)
     }
@@ -89,6 +107,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   function advance() {
     if (!current || !audio.current?.ended) return
     const { release, index } = current
+    trackMusic("music_complete", release, index)
     const next = release.tracks.findIndex(
       (track, i) => i > index && track.available
     )

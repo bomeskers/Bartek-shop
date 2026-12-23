@@ -2,6 +2,7 @@
 import { RadioGroup } from "@headlessui/react"
 import { getPaymentInfo, isManual, isStripeLike } from "@lib/constants"
 import { initiatePaymentSession } from "@lib/data/cart"
+import { trackAddPaymentInfo } from "@lib/analytics/ecommerce"
 import { notifyCartUpdated } from "@lib/util/cart-events"
 import { CheckCircleSolid, CreditCard } from "@medusajs/icons"
 import Bancontact from "@modules/common/icons/bancontact"
@@ -124,6 +125,10 @@ const Payment = ({
       }
 
       if (!shouldInputPaymentDetails) {
+        trackAddPaymentInfo(
+          cart,
+          stripeMethodType || selectedPaymentMethod || undefined
+        )
         return router.push(
           pathname + "?" + createQueryString("step", "review"),
           {

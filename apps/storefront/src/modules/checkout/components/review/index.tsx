@@ -6,6 +6,10 @@ import LocalizedClientLink from "@modules/common/components/localized-client-lin
 import PaymentButton from "../payment-button"
 import { useSearchParams } from "next/navigation"
 import { HttpTypes } from "@medusajs/types"
+import {
+  isNewsletterOptIn,
+  NEWSLETTER_OPT_IN_LABEL,
+} from "@lib/util/newsletter"
 
 const Review = ({ cart }: { cart: HttpTypes.StoreCart }) => {
   const searchParams = useSearchParams()
@@ -38,6 +42,13 @@ const Review = ({ cart }: { cart: HttpTypes.StoreCart }) => {
       </div>
       {isOpen && previousStepsCompleted && (
         <>
+          {isNewsletterOptIn(cart.metadata) && (
+            <div className="flex items-start gap-x-1 w-full mb-4">
+              <Text className="txt-medium text-ui-fg-subtle">
+                {NEWSLETTER_OPT_IN_LABEL}
+              </Text>
+            </div>
+          )}
           <div className="flex items-start gap-x-1 w-full mb-6">
             <div className="w-full">
               <Text className="txt-medium-plus text-ui-fg-base mb-1">

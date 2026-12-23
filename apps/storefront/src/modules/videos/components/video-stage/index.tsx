@@ -1,5 +1,6 @@
 "use client"
 
+import { pushDataLayer } from "@lib/analytics/data-layer"
 import { type Video } from "@lib/content/bartek"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import SiteMenu from "@modules/layout/components/site-menu"
@@ -115,23 +116,36 @@ const Poster = ({ id, className }: { id: string; className: string }) => {
 const YOUTUBE_ORIGIN = "https://www.youtube-nocookie.com"
 const PLAYER_FALLBACK_MS = 2500
 
+type PlayerEvent = {
+  event?: string
+  info?: number | { playerState?: number }
+}
+
 const readPlayerEvent = (data: unknown) => {
   if (typeof data === "string") {
     try {
-      return JSON.parse(data) as { event?: string }
+      return JSON.parse(data) as PlayerEvent
     } catch {
       return null
     }
   }
 
   if (data && typeof data === "object" && "event" in data) {
-    return data as { event?: string }
+    return data as PlayerEvent
   }
 
   return null
 }
 
-const Player = ({ id, title }: { id: string; title: string }) => {
+const Player = ({
+  id,
+  title,
+  kind,
+}: {
+  id: string
+  title: string
+  kind: string
+}) => {
   const frameRef = useRef<HTMLIFrameElement>(null)
   const [ready, setReady] = useState(false)
   // The player mounts only after the scroll settles, which is already in the browser.
@@ -143,9 +157,32 @@ const Player = ({ id, title }: { id: string; title: string }) => {
     }
 
     let frame = 0
+    let playing = false
     const reveal = () => {
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => setReady(true))
+    }
+
+    const listen = () => {
+      frameRef.current?.contentWindow?.postMessage(
+        JSON.stringify({ event: "listening", id: 1, channel: "widget" }),
+        YOUTUBE_ORIGIN
+      )
+    }
+
+    const trackPlay = (state: number | undefined) => {
+      if (state === 1 && !playing) {
+        playing = true
+        pushDataLayer({
+          event: "video_play",
+          video_id: id,
+          video_title: title,
+          video_kind: kind,
+        })
+      }
+      if (state !== 1 && state !== 3) {
+        playing = false
+      }
     }
 
     const onMessage = (event: MessageEvent) => {
@@ -157,20 +194,37 @@ const Player = ({ id, title }: { id: string; title: string }) => {
       }
 
       const payload = readPlayerEvent(event.data)
-      if (payload?.event === "onReady" || payload?.event === "initialDelivery") {
+      if (
+        payload?.event === "onReady" ||
+        payload?.event === "initialDelivery" ||
+        payload?.event === "alreadyInitialized"
+      ) {
         reveal()
+      }
+      if (payload?.event === "onStateChange" && typeof payload.info === "number") {
+        trackPlay(payload.info)
+      }
+      if (
+        payload?.event === "infoDelivery" &&
+        payload.info &&
+        typeof payload.info === "object"
+      ) {
+        trackPlay(payload.info.playerState)
       }
     }
 
     window.addEventListener("message", onMessage)
+    listen()
+    const handshake = window.setInterval(listen, 1000)
     const fallback = window.setTimeout(reveal, PLAYER_FALLBACK_MS)
 
     return () => {
       window.removeEventListener("message", onMessage)
+      window.clearInterval(handshake)
       window.clearTimeout(fallback)
       cancelAnimationFrame(frame)
     }
-  }, [pageOrigin])
+  }, [pageOrigin, id, title, kind])
 
   const listen = () => {
     frameRef.current?.contentWindow?.postMessage(
@@ -251,7 +305,12 @@ const VideoLayer = ({
           <div className="video-frame">
             <Poster id={video.id} className="video-frame__still" />
             {player ? (
-              <Player key={playerKey} id={video.id} title={video.title} />
+              <Player
+                key={playerKey}
+                id={video.id}
+                title={video.title}
+                kind={video.kind}
+              />
             ) : null}
           </div>
         </div>
@@ -264,6 +323,22 @@ const VideoStage = ({ videos }: { videos: Video[] }) => {
   const scrollerRef = useRef<HTMLDivElement>(null)
   const [scene, dispatch] = useReducer(sceneReducer, videos.length, initScene)
   const last = videos.length - 1
+  const viewed = useRef<string>("")
+
+  useEffect(() => {
+    const video = videos[scene.settled]
+    if (!video || viewed.current === video.id) {
+      return
+    }
+
+    viewed.current = video.id
+    pushDataLayer({
+      event: "video_view",
+      video_id: video.id,
+      video_title: video.title,
+      video_kind: video.kind,
+    })
+  }, [scene.settled, videos])
 
   useLayoutEffect(() => {
     const scroller = scrollerRef.current

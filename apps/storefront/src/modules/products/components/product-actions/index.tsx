@@ -1,5 +1,6 @@
 "use client"
 
+import { trackAddToCart } from "@lib/analytics/ecommerce"
 import { notifyCartUpdated } from "@lib/util/cart-events"
 import { getPricesForVariant } from "@lib/util/get-product-price"
 import { isVariantInStock } from "@lib/util/inventory"
@@ -173,6 +174,19 @@ export default function ProductActions({
         cart: HttpTypes.StoreCart | null
       }
       notifyCartUpdated({ cart, pending: false })
+      trackAddToCart(
+        {
+          item_id: selectedVariant.id,
+          item_name: product.title ?? selectedVariant.title ?? "Item",
+          item_variant: selectedVariant.title ?? undefined,
+          item_brand: "BARTEK",
+          price: price?.calculated_price_number,
+          quantity: 1,
+        },
+        price?.currency_code ??
+          selectedVariant.calculated_price?.currency_code ??
+          "eur"
+      )
     } catch {
       notifyCartUpdated({ revert: true, pending: false })
       setAddError("Could not add item to cart")
