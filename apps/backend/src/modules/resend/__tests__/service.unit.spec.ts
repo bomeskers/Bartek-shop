@@ -36,13 +36,15 @@ describe("Resend notification provider", () => {
       channel: "email",
       template: "order-placed",
       data: { order: { display_id: 2 } },
-      provider_data: { bcc: ["orders@bartekholland.com"] },
+      provider_data: {
+        bcc: ["orders@bartekholland.com", "bartekholland@gmail.com"],
+      },
     })
 
     expect(send).toHaveBeenCalledWith(
       expect.objectContaining({
         to: ["fan@example.com"],
-        bcc: ["orders@bartekholland.com"],
+        bcc: ["orders@bartekholland.com", "bartekholland@gmail.com"],
         subject: "BARTEK order #2 confirmed",
       })
     )

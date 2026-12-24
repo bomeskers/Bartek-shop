@@ -34,27 +34,36 @@ export const formatMoney = (amount: number, currencyCode = "eur") =>
 
 export const emailIdempotencyKey = (kind: string, id: string) => `${kind}-${id}`
 
-export const DEFAULT_ORDER_BCC_EMAIL = "orders@bartekholland.com"
+export const DEFAULT_ORDER_BCC_EMAILS = [
+  "orders@bartekholland.com",
+  "bartekholland@gmail.com",
+]
 
-export const orderBccEmail = () => {
+export const orderBccEmails = () => {
   if (process.env.RESEND_ORDER_BCC_EMAIL === "") {
-    return null
+    return []
   }
-  const value = (
-    process.env.RESEND_ORDER_BCC_EMAIL || DEFAULT_ORDER_BCC_EMAIL
-  ).trim()
-  return value || null
+  const raw = process.env.RESEND_ORDER_BCC_EMAIL
+  const values = (raw ? raw.split(",") : DEFAULT_ORDER_BCC_EMAILS)
+    .map((value) => value.trim())
+    .filter(Boolean)
+  const seen = new Set<string>()
+  return values.filter((value) => {
+    const key = value.toLowerCase()
+    if (seen.has(key)) {
+      return false
+    }
+    seen.add(key)
+    return true
+  })
 }
 
 export const orderConfirmationBcc = (to?: string | null) => {
-  const bcc = orderBccEmail()
-  if (!bcc) {
-    return undefined
-  }
-  if (to && to.trim().toLowerCase() === bcc.toLowerCase()) {
-    return undefined
-  }
-  return [bcc]
+  const recipient = to?.trim().toLowerCase()
+  const bcc = orderBccEmails().filter(
+    (email) => !recipient || email.toLowerCase() !== recipient
+  )
+  return bcc.length ? bcc : undefined
 }
 
 export const notificationBcc = (

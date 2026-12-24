@@ -46,14 +46,26 @@ describe("shop email helpers", () => {
     )
   })
 
-  it("blind-copies order confirmations to the shop inbox", () => {
+  it("blind-copies order confirmations to the shop inboxes", () => {
     const previous = process.env.RESEND_ORDER_BCC_EMAIL
     try {
       delete process.env.RESEND_ORDER_BCC_EMAIL
       expect(orderConfirmationBcc("fan@example.com")).toEqual([
         "orders@bartekholland.com",
+        "bartekholland@gmail.com",
       ])
-      expect(orderConfirmationBcc("Orders@bartekholland.com")).toBeUndefined()
+      expect(orderConfirmationBcc("Orders@bartekholland.com")).toEqual([
+        "bartekholland@gmail.com",
+      ])
+      expect(orderConfirmationBcc("BartekHolland@gmail.com")).toEqual([
+        "orders@bartekholland.com",
+      ])
+      process.env.RESEND_ORDER_BCC_EMAIL =
+        "orders@bartekholland.com, bartekholland@gmail.com"
+      expect(orderConfirmationBcc("fan@example.com")).toEqual([
+        "orders@bartekholland.com",
+        "bartekholland@gmail.com",
+      ])
       process.env.RESEND_ORDER_BCC_EMAIL = ""
       expect(orderConfirmationBcc("fan@example.com")).toBeUndefined()
     } finally {
