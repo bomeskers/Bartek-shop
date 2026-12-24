@@ -392,7 +392,7 @@ export const findShipmentForParcel = async (
       const { data: orders } = await query.graph({
         entity: "order",
         fields: ["id"],
-        filters: { display_id: displayId },
+        filters: { display_id: String(displayId) },
       })
       const match = await shipmentForOrder(sendcloud, orders[0]?.id)
       if (match) {
@@ -518,10 +518,9 @@ const sendcloudFulfillmentForOrder = async (
   })
   const order = orders[0]
   const fulfillment = (order?.fulfillments ?? []).find(
-    (item): item is OrderFulfillment =>
-      !!item?.id && item.provider_id === SENDCLOUD_PROVIDER_ID
+    (item) => !!item?.id && item.provider_id === SENDCLOUD_PROVIDER_ID
   )
-  return fulfillment ?? null
+  return (fulfillment as OrderFulfillment | undefined) ?? null
 }
 
 const shipmentLabels = (tracking: TrackingInfo) => {
@@ -570,10 +569,10 @@ export const syncMedusaFulfillmentFromSendcloud = async (
 
   if (!fulfillment.shipped_at) {
     const items = (fulfillment.items ?? [])
-      .filter((item): item is FulfillmentItem => !!item?.line_item_id)
+      .filter((item) => !!item?.line_item_id)
       .map((item) => ({
-        id: item.line_item_id as string,
-        quantity: asQuantity(item.quantity),
+        id: item?.line_item_id as string,
+        quantity: asQuantity(item?.quantity),
       }))
       .filter((item) => item.quantity > 0)
 
@@ -668,7 +667,7 @@ export const syncSendcloudParcelStatus = async (
       snapshot.tracking_number || shipment.tracking_number || null,
     tracking_url: snapshot.tracking_url || shipment.tracking_url || null,
     carrier: snapshot.carrier || shipment.carrier || null,
-    parcel_id: snapshot.parcel_id,
+    parcel_id: snapshot.parcel_id ?? null,
   }
   await applyShipmentTracking(
     container,
