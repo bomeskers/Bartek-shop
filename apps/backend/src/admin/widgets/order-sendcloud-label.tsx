@@ -117,6 +117,7 @@ const OrderSendcloudLabelWidget = ({
 }
 
 export const config = defineWidgetConfig({
+  id: "order-sendcloud-label",
   zone: "order.details",
 })
 
