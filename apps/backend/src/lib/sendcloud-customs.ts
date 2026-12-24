@@ -328,7 +328,7 @@ export const sendcloudItemsFromParcel = ({
   orderItems?: CustomsLineItem[] | null
   country?: string | null
 }): SendcloudOrderItem[] => {
-  const sourceItems = orderItems?.length
+  const sourceItems: CustomsLineItem[] = orderItems?.length
     ? orderItems
     : (parcelItems ?? []).map((item) => ({
         name: item.description,
