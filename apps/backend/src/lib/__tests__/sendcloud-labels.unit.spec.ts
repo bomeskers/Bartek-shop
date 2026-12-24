@@ -7,6 +7,7 @@ import {
   sendcloudV3BaseUrl,
   shippingOptionCodeFromCompat,
 } from "../sendcloud-labels"
+import { shipmentStatusUpdate } from "../sendcloud-tracking"
 
 describe("sendcloud labels", () => {
   it("builds the v3 base URL from the v2 env default", () => {
@@ -99,5 +100,23 @@ describe("sendcloud labels", () => {
     expect(decodeLabelFile(Buffer.from("%PDF").toString("base64")).toString()).toBe(
       "%PDF"
     )
+  })
+
+  it("builds a Sendcloud shipment update with the shipment id", () => {
+    expect(
+      shipmentStatusUpdate("scship_123", "announced", {
+        tracking_number: "3SBARTEK",
+        tracking_url: "https://tracking.example/3SBARTEK",
+        carrier: "PostNL",
+        parcel_id: "769739972",
+      })
+    ).toEqual({
+      id: "scship_123",
+      status: "announced",
+      tracking_number: "3SBARTEK",
+      tracking_url: "https://tracking.example/3SBARTEK",
+      carrier: "PostNL",
+      sendcloud_id: "769739972",
+    })
   })
 })

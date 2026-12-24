@@ -1,3 +1,4 @@
+import type { MedusaContainer } from "@medusajs/framework/types"
 import {
   createStep,
   createWorkflow,
@@ -5,11 +6,12 @@ import {
   transform,
   WorkflowResponse,
 } from "@medusajs/framework/workflows-sdk"
-import { MedusaError } from "@medusajs/framework/utils"
 import {
-  updateFulfillmentWorkflow,
-  useQueryGraphStep,
-} from "@medusajs/medusa/core-flows"
+  ContainerRegistrationKeys,
+  MedusaError,
+  Modules,
+} from "@medusajs/framework/utils"
+import { useQueryGraphStep } from "@medusajs/medusa/core-flows"
 import { applyShipmentTracking } from "../lib/sendcloud-tracking"
 import {
   createSendcloudLabel,
@@ -66,11 +68,62 @@ export type PrintSendcloudLabelResult = {
   created: boolean
 }
 
+const persistLabelTracking = async (
+  container: MedusaContainer,
+  input: {
+    shipment?: SendcloudShipment
+    fulfillmentId: string
+    fulfillmentData?: Record<string, unknown> | null
+    tracking: {
+      tracking_number: string | null
+      tracking_url: string | null
+      carrier: string | null
+      parcel_id: string
+    }
+  }
+) => {
+  const logger = container.resolve(ContainerRegistrationKeys.LOGGER) as {
+    error: (message: string, error?: Error) => void
+  }
+  try {
+    if (input.shipment) {
+      await applyShipmentTracking(
+        container,
+        input.shipment,
+        input.tracking,
+        "announced"
+      )
+      return
+    }
+
+    const fulfillmentModule = container.resolve(Modules.FULFILLMENT) as {
+      updateFulfillment: (
+        id: string,
+        data: Record<string, unknown>
+      ) => Promise<unknown>
+    }
+    await fulfillmentModule.updateFulfillment(input.fulfillmentId, {
+      data: {
+        ...(input.fulfillmentData ?? {}),
+        parcel_id: input.tracking.parcel_id,
+        tracking_number: input.tracking.tracking_number,
+        tracking_url: input.tracking.tracking_url,
+        carrier: input.tracking.carrier,
+      },
+    })
+  } catch (error) {
+    logger.error(
+      "Sendcloud label was created, but tracking could not be saved",
+      error instanceof Error ? error : undefined
+    )
+  }
+}
+
 const printSendcloudLabelStep = createStep(
   "print-sendcloud-label",
   async (order: OrderForLabel, { container }) => {
     const fulfillment = (order.fulfillments ?? []).find(
-      (item) => item.provider_id === SENDCLOUD_PROVIDER_ID
+      (item) => item?.provider_id === SENDCLOUD_PROVIDER_ID
     )
     if (!fulfillment) {
       throw new MedusaError(
@@ -122,19 +175,17 @@ const printSendcloudLabelStep = createStep(
     if (announced?.parcel_id) {
       const existingPdf = await downloadParcelLabel(announced.parcel_id)
       if (existingPdf) {
-        if (shipment) {
-          await applyShipmentTracking(
-            container,
-            shipment,
-            {
-              tracking_number: announced.tracking_number,
-              tracking_url: announced.tracking_url,
-              carrier: announced.carrier,
-              parcel_id: announced.parcel_id,
-            },
-            "announced"
-          )
-        }
+        await persistLabelTracking(container, {
+          shipment,
+          fulfillmentId: fulfillment.id,
+          fulfillmentData: fulfillment.data,
+          tracking: {
+            tracking_number: announced.tracking_number,
+            tracking_url: announced.tracking_url,
+            carrier: announced.carrier,
+            parcel_id: announced.parcel_id,
+          },
+        })
         return new StepResponse<PrintSendcloudLabelResult>({
           parcel_id: announced.parcel_id,
           tracking_number: announced.tracking_number,
@@ -166,32 +217,17 @@ const printSendcloudLabelStep = createStep(
       ),
     })
 
-    if (shipment) {
-      await applyShipmentTracking(
-        container,
-        shipment,
-        {
-          tracking_number: created.tracking_number,
-          tracking_url: created.tracking_url,
-          carrier: created.carrier,
-          parcel_id: created.parcel_id,
-        },
-        "announced"
-      )
-    } else {
-      await updateFulfillmentWorkflow(container).run({
-        input: {
-          id: fulfillment.id,
-          data: {
-            ...(fulfillment.data ?? {}),
-            parcel_id: created.parcel_id,
-            tracking_number: created.tracking_number,
-            tracking_url: created.tracking_url,
-            carrier: created.carrier,
-          },
-        },
-      })
-    }
+    await persistLabelTracking(container, {
+      shipment,
+      fulfillmentId: fulfillment.id,
+      fulfillmentData: fulfillment.data,
+      tracking: {
+        tracking_number: created.tracking_number,
+        tracking_url: created.tracking_url,
+        carrier: created.carrier,
+        parcel_id: created.parcel_id,
+      },
+    })
 
     return new StepResponse<PrintSendcloudLabelResult>({
       parcel_id: created.parcel_id,

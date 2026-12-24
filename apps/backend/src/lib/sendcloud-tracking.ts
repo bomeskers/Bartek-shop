@@ -3,8 +3,10 @@ import {
   ContainerRegistrationKeys,
   Modules,
 } from "@medusajs/framework/utils"
-import { updateFulfillmentWorkflow } from "@medusajs/medusa/core-flows"
-import { sendcloudV3BaseUrl } from "./sendcloud-labels"
+import {
+  SENDCLOUD_PROVIDER_ID,
+  sendcloudV3BaseUrl,
+} from "./sendcloud-labels"
 import {
   emailIdempotencyKey,
   SHIPPED_WITHOUT_TRACKING_AFTER_MS,
@@ -35,12 +37,33 @@ type SendcloudShipmentService = {
     filters?: Record<string, unknown>
   ) => Promise<SendcloudShipment[]>
   getShipmentByOrderId: (orderId: string) => Promise<SendcloudShipment[]>
+  updateSendCloudShipments?: (
+    data: Record<string, unknown>
+  ) => Promise<unknown>
   updateShipmentStatus: (
     id: string,
     status: string,
     data: Record<string, unknown>
   ) => Promise<unknown>
 }
+
+export const shipmentStatusUpdate = (
+  shipmentId: string,
+  status: string,
+  tracking: {
+    tracking_number?: string | null
+    tracking_url?: string | null
+    carrier?: string | null
+    parcel_id?: string | null
+  }
+) => ({
+  id: shipmentId,
+  status,
+  tracking_number: tracking.tracking_number ?? null,
+  tracking_url: tracking.tracking_url ?? null,
+  carrier: tracking.carrier ?? null,
+  ...(tracking.parcel_id ? { sendcloud_id: tracking.parcel_id } : {}),
+})
 
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === "object" ? (value as Record<string, unknown>) : null
@@ -203,6 +226,7 @@ const persistFulfillmentTracking = async (
       "email",
       "display_id",
       "fulfillments.id",
+      "fulfillments.provider_id",
       "fulfillments.data",
       "fulfillments.labels.tracking_number",
       "fulfillments.labels.tracking_url",
@@ -210,34 +234,41 @@ const persistFulfillmentTracking = async (
     filters: { id: orderId },
   })
   const order = orders[0]
-  const fulfillment = order?.fulfillments?.[0]
+  const fulfillments = (order?.fulfillments ?? []).filter(
+    (item): item is NonNullable<typeof item> => !!item?.id
+  )
+  const fulfillment =
+    fulfillments.find(
+      (item) => item.provider_id === SENDCLOUD_PROVIDER_ID
+    ) ?? fulfillments[0]
   if (!fulfillment?.id) {
     return order
   }
 
   const currentData = (fulfillment.data ?? {}) as Record<string, unknown>
-  await updateFulfillmentWorkflow(container).run({
-    input: {
-      id: fulfillment.id,
-      data: {
-        ...currentData,
-        tracking_number: tracking.tracking_number,
-        tracking_url: tracking.tracking_url,
-        carrier: tracking.carrier ?? currentData.carrier,
-        ...(tracking.parcel_id ? { parcel_id: tracking.parcel_id } : {}),
-      },
+  const fulfillmentModule = container.resolve(Modules.FULFILLMENT) as {
+    updateFulfillment: (
+      id: string,
+      data: Record<string, unknown>
+    ) => Promise<unknown>
+    listFulfillmentLabels?: (
+      filters: Record<string, unknown>
+    ) => Promise<Array<{ id: string }>>
+    createFulfillmentLabels?: (
+      data: Record<string, unknown>
+    ) => Promise<unknown>
+  }
+  await fulfillmentModule.updateFulfillment(fulfillment.id, {
+    data: {
+      ...currentData,
+      tracking_number: tracking.tracking_number,
+      tracking_url: tracking.tracking_url,
+      carrier: tracking.carrier ?? currentData.carrier,
+      ...(tracking.parcel_id ? { parcel_id: tracking.parcel_id } : {}),
     },
   })
 
   if (tracking.tracking_number) {
-    const fulfillmentModule = container.resolve(Modules.FULFILLMENT) as {
-      listFulfillmentLabels?: (
-        filters: Record<string, unknown>
-      ) => Promise<Array<{ id: string }>>
-      createFulfillmentLabels?: (
-        data: Record<string, unknown>
-      ) => Promise<unknown>
-    }
     const existing = fulfillmentModule.listFulfillmentLabels
       ? await fulfillmentModule.listFulfillmentLabels({
           fulfillment_id: fulfillment.id,
@@ -263,12 +294,17 @@ export const applyShipmentTracking = async (
   status = "announced"
 ) => {
   const sendcloud = container.resolve("sendcloud") as SendcloudShipmentService
-  await sendcloud.updateShipmentStatus(shipment.id, status, {
+  const update = shipmentStatusUpdate(shipment.id, status, {
     tracking_number: tracking.tracking_number ?? shipment.tracking_number,
     tracking_url: tracking.tracking_url ?? shipment.tracking_url,
     carrier: tracking.carrier ?? shipment.carrier,
-    ...(tracking.parcel_id ? { sendcloud_id: tracking.parcel_id } : {}),
+    parcel_id: tracking.parcel_id,
   })
+  if (sendcloud.updateSendCloudShipments) {
+    await sendcloud.updateSendCloudShipments(update)
+  } else {
+    await sendcloud.updateShipmentStatus(shipment.id, status, update)
+  }
 
   const order = await persistFulfillmentTracking(
     container,

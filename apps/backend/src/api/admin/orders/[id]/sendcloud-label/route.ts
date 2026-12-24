@@ -82,17 +82,25 @@ export async function POST(
   req: AuthenticatedMedusaRequest,
   res: MedusaResponse
 ) {
-  const { result } = await printSendcloudLabelWorkflow(req.scope).run({
-    input: { order_id: req.params.id },
-  })
-  const pdf = Buffer.from(result.pdf_base64, "base64")
-  const filename = `label-${req.params.id}.pdf`
+  try {
+    const { result } = await printSendcloudLabelWorkflow(req.scope).run({
+      input: { order_id: req.params.id },
+    })
+    const pdf = Buffer.from(result.pdf_base64, "base64")
+    const filename = `label-${req.params.id}.pdf`
 
-  res.setHeader("Content-Type", "application/pdf")
-  res.setHeader("Content-Disposition", `inline; filename="${filename}"`)
-  res.setHeader("X-Sendcloud-Created", result.created ? "true" : "false")
-  if (result.tracking_number) {
-    res.setHeader("X-Tracking-Number", result.tracking_number)
+    res.setHeader("Content-Type", "application/pdf")
+    res.setHeader("Content-Disposition", `inline; filename="${filename}"`)
+    res.setHeader("X-Sendcloud-Created", result.created ? "true" : "false")
+    if (result.tracking_number) {
+      res.setHeader("X-Tracking-Number", result.tracking_number)
+    }
+    res.send(pdf)
+  } catch (error) {
+    const message =
+      error instanceof Error && error.message
+        ? error.message
+        : "Could not create the shipping label"
+    res.status(400).json({ message })
   }
-  res.send(pdf)
 }
