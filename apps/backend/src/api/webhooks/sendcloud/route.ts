@@ -2,25 +2,12 @@ import crypto from "crypto"
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import {
-  applyShipmentTracking,
-  extractTracking,
+  extractParcelSnapshot,
   findShipmentForParcel,
+  syncSendcloudParcelStatus,
 } from "../../../lib/sendcloud-tracking"
 
 export const AUTHENTICATE = false
-
-const STATUS_MAP: Record<number, string> = {
-  1: "created",
-  2: "pending",
-  3: "announced",
-  4: "en_route_to_sorting_center",
-  5: "delivered_at_sorting_center",
-  6: "sorted",
-  7: "en_route",
-  8: "delivered",
-  9: "exception",
-  0: "unknown",
-}
 
 type SendCloudShipmentService = {
   listShipments: (filters?: Record<string, unknown>) => Promise<
@@ -110,6 +97,8 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       tracking_url?: string
       order_number?: string
       external_reference?: string
+      external_order_id?: string
+      is_return?: boolean
       carrier?: { name?: string }
       status?: { id?: number; message?: string }
     }
@@ -127,7 +116,11 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
 
   try {
     const sendcloud = req.scope.resolve("sendcloud") as SendCloudShipmentService
-    const shipment = await findShipmentForParcel(sendcloud, payload.parcel)
+    const shipment = await findShipmentForParcel(
+      sendcloud,
+      payload.parcel,
+      req.scope
+    )
     if (!shipment) {
       logger.warn(
         `Sendcloud webhook shipment not found: ${payload.parcel.id}`
@@ -136,21 +129,16 @@ export async function POST(req: MedusaRequest, res: MedusaResponse) {
       return
     }
 
-    const statusId = payload.parcel.status?.id ?? 0
-    const newStatus = STATUS_MAP[statusId] || "unknown"
-    const tracking = extractTracking(payload)
-    await applyShipmentTracking(
-      req.scope,
-      shipment,
-      {
-        tracking_number:
-          tracking.tracking_number || payload.parcel.tracking_number || null,
-        tracking_url: tracking.tracking_url || payload.parcel.tracking_url || null,
-        carrier: tracking.carrier || payload.parcel.carrier?.name || null,
-        parcel_id: String(payload.parcel.id),
-      },
-      newStatus
-    )
+    const snapshot = extractParcelSnapshot(payload)
+    await syncSendcloudParcelStatus(req.scope, shipment, {
+      tracking_number:
+        snapshot.tracking_number || payload.parcel.tracking_number || null,
+      tracking_url: snapshot.tracking_url || payload.parcel.tracking_url || null,
+      carrier: snapshot.carrier || payload.parcel.carrier?.name || null,
+      parcel_id: String(payload.parcel.id),
+      status_id: snapshot.status_id ?? payload.parcel.status?.id ?? null,
+      is_return: snapshot.is_return || payload.parcel.is_return === true,
+    })
 
     res.status(200).json({ message: "Webhook processed successfully" })
   } catch (error) {

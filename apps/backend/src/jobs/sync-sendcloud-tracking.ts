@@ -1,8 +1,9 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import {
-  applyShipmentTracking,
-  fetchSendcloudTracking,
+  fetchSendcloudParcel,
+  isSendcloudFulfillmentDelivered,
+  syncSendcloudParcelStatus,
 } from "../lib/sendcloud-tracking"
 
 type SendcloudShipmentService = {
@@ -30,21 +31,23 @@ export default async function syncSendcloudTracking(container: MedusaContainer) 
   const shipments = await sendcloud.listShipments({})
 
   for (const shipment of shipments) {
-    if (shipment.tracking_number || shipment.status === "delivered") {
-      continue
-    }
     try {
-      const tracking = await fetchSendcloudTracking(shipment.sendcloud_id)
-      await applyShipmentTracking(
-        container,
-        shipment,
-        tracking ?? {
-          tracking_number: null,
-          tracking_url: null,
-          carrier: shipment.carrier ?? null,
-          parcel_id: null,
-        }
-      )
+      if (await isSendcloudFulfillmentDelivered(container, shipment.order_id)) {
+        continue
+      }
+      const parcel = await fetchSendcloudParcel(shipment.sendcloud_id)
+      if (!parcel) {
+        continue
+      }
+      await syncSendcloudParcelStatus(container, shipment, {
+        tracking_number:
+          parcel?.tracking_number || shipment.tracking_number || null,
+        tracking_url: parcel?.tracking_url || shipment.tracking_url || null,
+        carrier: parcel?.carrier || shipment.carrier || null,
+        parcel_id: parcel?.parcel_id ?? null,
+        status_id: parcel?.status_id ?? null,
+        is_return: parcel?.is_return === true,
+      })
     } catch (error) {
       logger.warn(
         `Sendcloud tracking sync failed for order ${shipment.order_id}: ${

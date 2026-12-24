@@ -4,15 +4,13 @@ import {
   Modules,
 } from "@medusajs/framework/utils"
 import {
+  createOrderShipmentWorkflow,
+  markOrderFulfillmentAsDeliveredWorkflow,
+} from "@medusajs/medusa/core-flows"
+import {
   SENDCLOUD_PROVIDER_ID,
   sendcloudV3BaseUrl,
 } from "./sendcloud-labels"
-import {
-  emailIdempotencyKey,
-  SHIPPED_WITHOUT_TRACKING_AFTER_MS,
-  storefrontPath,
-} from "./shop-email"
-import { sendOrderShippedWorkflow } from "../workflows/send-order-shipped"
 
 export type TrackingInfo = {
   tracking_number: string | null
@@ -20,6 +18,14 @@ export type TrackingInfo = {
   carrier: string | null
   parcel_id: string | null
 }
+
+export type SendcloudParcelSnapshot = TrackingInfo & {
+  status_id: number | null
+  status_message: string | null
+  is_return: boolean
+}
+
+export type SendcloudFulfillmentAction = "none" | "ship" | "deliver"
 
 type SendcloudShipment = {
   id: string
@@ -47,6 +53,71 @@ type SendcloudShipmentService = {
   ) => Promise<unknown>
 }
 
+type FulfillmentItem = {
+  line_item_id?: string | null
+  quantity?: number | null
+}
+
+type OrderFulfillment = {
+  id: string
+  provider_id?: string | null
+  data?: Record<string, unknown> | null
+  shipped_at?: string | Date | null
+  delivered_at?: string | Date | null
+  canceled_at?: string | Date | null
+  items?: Array<FulfillmentItem | null> | null
+  labels?: Array<{
+    tracking_number?: string | null
+    tracking_url?: string | null
+  }> | null
+}
+
+const PRE_TRANSIT_STATUS_IDS = new Set([
+  0, // missing
+  1, // Announced
+  13, // Announced: not collected
+  15, // Error collecting
+  999, // No label
+  1000, // Ready to send
+  1001, // Being announced
+  1002, // Announcement failed
+  1337, // Unknown
+  1998, // Cancelled upstream
+  1999, // Cancellation requested
+  2000, // Cancelled
+  2001, // Submitting cancellation request
+])
+
+const DELIVERED_STATUS_IDS = new Set([
+  11, // Delivered
+  93, // Shipment collected by customer
+])
+
+const STATUS_NAMES: Record<number, string> = {
+  1: "announced",
+  3: "en_route_to_sorting_center",
+  4: "delivery_delayed",
+  5: "sorted",
+  6: "not_sorted",
+  7: "being_sorted",
+  8: "delivery_attempt_failed",
+  11: "delivered",
+  12: "awaiting_customer_pickup",
+  13: "announced_not_collected",
+  15: "error_collecting",
+  22: "shipment_picked_up_by_driver",
+  80: "unable_to_deliver",
+  91: "parcel_en_route",
+  92: "driver_en_route",
+  93: "shipment_collected_by_customer",
+  999: "no_label",
+  1000: "ready_to_send",
+  1001: "being_announced",
+  1002: "announcement_failed",
+  1337: "unknown",
+  2000: "cancelled",
+}
+
 export const shipmentStatusUpdate = (
   shipmentId: string,
   status: string,
@@ -68,10 +139,43 @@ export const shipmentStatusUpdate = (
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === "object" ? (value as Record<string, unknown>) : null
 
-const asString = (value: unknown) =>
-  typeof value === "string" && value.trim() ? value.trim() : null
+const asString = (value: unknown) => {
+  if (typeof value === "string" && value.trim()) {
+    return value.trim()
+  }
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return String(value)
+  }
+  return null
+}
 
-export const extractTracking = (payload: unknown): TrackingInfo => {
+const asQuantity = (value: unknown): number => {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value
+  }
+  if (typeof value === "string" && value.trim()) {
+    const parsed = Number(value)
+    return Number.isFinite(parsed) ? parsed : 0
+  }
+  if (value && typeof value === "object") {
+    const record = value as { numeric?: unknown; value?: unknown }
+    return asQuantity(record.numeric ?? record.value)
+  }
+  return 0
+}
+
+const asStatusId = (value: unknown) => {
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value
+  }
+  if (typeof value === "string" && value.trim()) {
+    const parsed = Number(value)
+    return Number.isFinite(parsed) ? parsed : null
+  }
+  return null
+}
+
+const parcelFromPayload = (payload: unknown) => {
   const root = asRecord(payload) ?? {}
   const data = asRecord(root.data)
   const parcels = Array.isArray(root.parcels)
@@ -79,11 +183,39 @@ export const extractTracking = (payload: unknown): TrackingInfo => {
     : Array.isArray(data?.parcels)
       ? data.parcels
       : null
-  const parcel =
+  return (
     asRecord(root.parcel) ||
     (parcels ? asRecord(parcels[0]) : null) ||
     data ||
     root
+  )
+}
+
+export const fulfillmentActionForSendcloudStatus = (
+  statusId?: number | null
+): SendcloudFulfillmentAction => {
+  if (statusId == null || !Number.isFinite(statusId)) {
+    return "none"
+  }
+  if (DELIVERED_STATUS_IDS.has(statusId)) {
+    return "deliver"
+  }
+  if (PRE_TRANSIT_STATUS_IDS.has(statusId)) {
+    return "none"
+  }
+  return "ship"
+}
+
+export const sendcloudShipmentStatusName = (statusId?: number | null) => {
+  if (statusId == null) {
+    return "unknown"
+  }
+  return STATUS_NAMES[statusId] || `status_${statusId}`
+}
+
+export const extractTracking = (payload: unknown): TrackingInfo => {
+  const root = asRecord(payload) ?? {}
+  const parcel = parcelFromPayload(payload)
   const shipping = asRecord(parcel.shipping) || asRecord(root.shipping)
   const carrier =
     asString(asRecord(parcel.carrier)?.name) ||
@@ -102,10 +234,20 @@ export const extractTracking = (payload: unknown): TrackingInfo => {
       asString(root.tracking_url) ||
       asString(shipping?.tracking_url),
     carrier,
-    parcel_id:
-      asString(parcel.id) ||
-      (typeof parcel.id === "number" ? String(parcel.id) : null) ||
-      asString(root.id),
+    parcel_id: asString(parcel.id) || asString(root.id),
+  }
+}
+
+export const extractParcelSnapshot = (
+  payload: unknown
+): SendcloudParcelSnapshot => {
+  const parcel = parcelFromPayload(payload)
+  const status = asRecord(parcel.status)
+  return {
+    ...extractTracking(payload),
+    status_id: asStatusId(status?.id) ?? asStatusId(parcel.status_id),
+    status_message: asString(status?.message) || asString(parcel.status),
+    is_return: parcel.is_return === true,
   }
 }
 
@@ -141,28 +283,38 @@ const fetchJson = async (url: string) => {
   return response.json()
 }
 
-export const fetchSendcloudTracking = async (
+export const fetchSendcloudParcel = async (
   sendcloudId?: string | null
-): Promise<TrackingInfo | null> => {
+): Promise<SendcloudParcelSnapshot | null> => {
   if (!sendcloudId) {
     return null
   }
 
   const v2Base =
     process.env.SENDCLOUD_BASE_URL || "https://panel.sendcloud.sc/api/v2"
-  const parcel = await fetchJson(`${v2Base.replace(/\/$/, "")}/parcels/${sendcloudId}`)
+  const parcel = await fetchJson(
+    `${v2Base.replace(/\/$/, "")}/parcels/${sendcloudId}`
+  )
   if (parcel) {
-    const tracking = extractTracking(parcel)
-    if (tracking.tracking_number || tracking.tracking_url) {
-      return tracking
+    const snapshot = extractParcelSnapshot(parcel)
+    if (
+      snapshot.tracking_number ||
+      snapshot.tracking_url ||
+      snapshot.status_id != null
+    ) {
+      return snapshot
     }
   }
 
   const order = await fetchJson(`${v3BaseUrl(v2Base)}/orders/${sendcloudId}`)
   if (order) {
-    const tracking = extractTracking(order)
-    if (tracking.tracking_number || tracking.tracking_url) {
-      return tracking
+    const snapshot = extractParcelSnapshot(order)
+    if (
+      snapshot.tracking_number ||
+      snapshot.tracking_url ||
+      snapshot.status_id != null
+    ) {
+      return snapshot
     }
   }
 
@@ -170,10 +322,36 @@ export const fetchSendcloudTracking = async (
     `${sendcloudV3BaseUrl(v2Base)}/shipments/${sendcloudId}`
   )
   if (shipment) {
-    return extractTracking(shipment)
+    return extractParcelSnapshot(shipment)
   }
 
-  return parcel || order ? extractTracking(parcel ?? order) : null
+  return parcel || order ? extractParcelSnapshot(parcel ?? order) : null
+}
+
+export const fetchSendcloudTracking = async (
+  sendcloudId?: string | null
+): Promise<TrackingInfo | null> => {
+  const snapshot = await fetchSendcloudParcel(sendcloudId)
+  if (!snapshot) {
+    return null
+  }
+  return {
+    tracking_number: snapshot.tracking_number,
+    tracking_url: snapshot.tracking_url,
+    carrier: snapshot.carrier,
+    parcel_id: snapshot.parcel_id,
+  }
+}
+
+const shipmentForOrder = async (
+  sendcloud: SendcloudShipmentService,
+  orderId?: string | null
+) => {
+  if (!orderId) {
+    return null
+  }
+  const byOrder = await sendcloud.getShipmentByOrderId(orderId)
+  return byOrder[0] ?? null
 }
 
 export const findShipmentForParcel = async (
@@ -182,7 +360,9 @@ export const findShipmentForParcel = async (
     id?: string | number
     order_number?: string
     external_reference?: string
-  }
+    external_order_id?: string
+  },
+  container?: MedusaContainer
 ) => {
   if (parcel.id != null) {
     const byParcel = await sendcloud.listShipments({
@@ -193,11 +373,31 @@ export const findShipmentForParcel = async (
     }
   }
 
-  const orderId = parcel.external_reference
-  if (orderId) {
-    const byOrder = await sendcloud.getShipmentByOrderId(orderId)
-    if (byOrder[0]) {
-      return byOrder[0]
+  const orderIds = [
+    parcel.external_reference,
+    parcel.external_order_id,
+    parcel.order_number?.startsWith("order_") ? parcel.order_number : null,
+  ]
+  for (const orderId of orderIds) {
+    const match = await shipmentForOrder(sendcloud, orderId)
+    if (match) {
+      return match
+    }
+  }
+
+  if (container && parcel.order_number) {
+    const displayId = Number(parcel.order_number)
+    if (Number.isFinite(displayId)) {
+      const query = container.resolve(ContainerRegistrationKeys.QUERY)
+      const { data: orders } = await query.graph({
+        entity: "order",
+        fields: ["id"],
+        filters: { display_id: displayId },
+      })
+      const match = await shipmentForOrder(sendcloud, orders[0]?.id)
+      if (match) {
+        return match
+      }
     }
   }
 
@@ -287,6 +487,148 @@ const persistFulfillmentTracking = async (
   return order
 }
 
+const alreadyApplied = (error: unknown) => {
+  const message = error instanceof Error ? error.message : String(error)
+  return /already been created|already been marked delivered|already marked delivered/i.test(
+    message
+  )
+}
+
+const sendcloudFulfillmentForOrder = async (
+  container: MedusaContainer,
+  orderId: string
+) => {
+  const query = container.resolve(ContainerRegistrationKeys.QUERY)
+  const { data: orders } = await query.graph({
+    entity: "order",
+    fields: [
+      "id",
+      "fulfillments.id",
+      "fulfillments.provider_id",
+      "fulfillments.data",
+      "fulfillments.shipped_at",
+      "fulfillments.delivered_at",
+      "fulfillments.canceled_at",
+      "fulfillments.items.line_item_id",
+      "fulfillments.items.quantity",
+      "fulfillments.labels.tracking_number",
+      "fulfillments.labels.tracking_url",
+    ],
+    filters: { id: orderId },
+  })
+  const order = orders[0]
+  const fulfillment = (order?.fulfillments ?? []).find(
+    (item): item is OrderFulfillment =>
+      !!item?.id && item.provider_id === SENDCLOUD_PROVIDER_ID
+  )
+  return fulfillment ?? null
+}
+
+const shipmentLabels = (tracking: TrackingInfo) => {
+  if (!tracking.tracking_number) {
+    return []
+  }
+  const trackingUrl = tracking.tracking_url || tracking.tracking_number
+  return [
+    {
+      tracking_number: tracking.tracking_number,
+      tracking_url: trackingUrl,
+      label_url: trackingUrl,
+    },
+  ]
+}
+
+export const isSendcloudFulfillmentDelivered = async (
+  container: MedusaContainer,
+  orderId: string
+) => {
+  const fulfillment = await sendcloudFulfillmentForOrder(container, orderId)
+  return !!fulfillment?.delivered_at
+}
+
+export const syncMedusaFulfillmentFromSendcloud = async (
+  container: MedusaContainer,
+  orderId: string,
+  statusId: number | null | undefined,
+  tracking: TrackingInfo,
+  isReturn = false
+) => {
+  if (isReturn) {
+    return
+  }
+
+  const action = fulfillmentActionForSendcloudStatus(statusId)
+  if (action === "none") {
+    return
+  }
+
+  const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+  const fulfillment = await sendcloudFulfillmentForOrder(container, orderId)
+  if (!fulfillment?.id || fulfillment.canceled_at) {
+    return
+  }
+
+  if (!fulfillment.shipped_at) {
+    const items = (fulfillment.items ?? [])
+      .filter((item): item is FulfillmentItem => !!item?.line_item_id)
+      .map((item) => ({
+        id: item.line_item_id as string,
+        quantity: asQuantity(item.quantity),
+      }))
+      .filter((item) => item.quantity > 0)
+
+    if (!items.length) {
+      logger.warn(
+        `Sendcloud fulfillment ${fulfillment.id} has no items to mark shipped`
+      )
+      return
+    }
+
+    try {
+      await createOrderShipmentWorkflow(container).run({
+        input: {
+          order_id: orderId,
+          fulfillment_id: fulfillment.id,
+          items,
+          labels: shipmentLabels({
+            tracking_number:
+              tracking.tracking_number ||
+              fulfillment.labels?.[0]?.tracking_number ||
+              null,
+            tracking_url:
+              tracking.tracking_url ||
+              fulfillment.labels?.[0]?.tracking_url ||
+              null,
+            carrier: tracking.carrier,
+            parcel_id: tracking.parcel_id,
+          }),
+        },
+      })
+    } catch (error) {
+      if (!alreadyApplied(error)) {
+        throw error
+      }
+    }
+  }
+
+  if (action !== "deliver" || fulfillment.delivered_at) {
+    return
+  }
+
+  try {
+    await markOrderFulfillmentAsDeliveredWorkflow(container).run({
+      input: {
+        orderId,
+        fulfillmentId: fulfillment.id,
+      },
+    })
+  } catch (error) {
+    if (!alreadyApplied(error)) {
+      throw error
+    }
+  }
+}
+
 export const applyShipmentTracking = async (
   container: MedusaContainer,
   shipment: SendcloudShipment,
@@ -306,36 +648,41 @@ export const applyShipmentTracking = async (
     await sendcloud.updateShipmentStatus(shipment.id, status, update)
   }
 
-  const order = await persistFulfillmentTracking(
+  await persistFulfillmentTracking(container, shipment.order_id, tracking)
+}
+
+export const syncSendcloudParcelStatus = async (
+  container: MedusaContainer,
+  shipment: SendcloudShipment,
+  snapshot: {
+    tracking_number?: string | null
+    tracking_url?: string | null
+    carrier?: string | null
+    parcel_id?: string | null
+    status_id?: number | null
+    is_return?: boolean
+  }
+) => {
+  const tracking: TrackingInfo = {
+    tracking_number:
+      snapshot.tracking_number || shipment.tracking_number || null,
+    tracking_url: snapshot.tracking_url || shipment.tracking_url || null,
+    carrier: snapshot.carrier || shipment.carrier || null,
+    parcel_id: snapshot.parcel_id,
+  }
+  await applyShipmentTracking(
+    container,
+    shipment,
+    tracking,
+    snapshot.status_id == null
+      ? shipment.status || "announced"
+      : sendcloudShipmentStatusName(snapshot.status_id)
+  )
+  await syncMedusaFulfillmentFromSendcloud(
     container,
     shipment.order_id,
-    tracking
+    snapshot.status_id,
+    tracking,
+    snapshot.is_return === true
   )
-
-  const trackingNumber = tracking.tracking_number || shipment.tracking_number
-  const createdAt = shipment.created_at
-    ? new Date(shipment.created_at).getTime()
-    : Date.now()
-  const waitedLongEnough =
-    Date.now() - createdAt >= SHIPPED_WITHOUT_TRACKING_AFTER_MS
-
-  if (!order?.email) {
-    return
-  }
-  if (!trackingNumber && !waitedLongEnough) {
-    return
-  }
-
-  await sendOrderShippedWorkflow(container).run({
-    input: {
-      order_id: shipment.order_id,
-      email: order.email,
-      display_id: order.display_id,
-      tracking_number: trackingNumber ?? null,
-      tracking_url: tracking.tracking_url || shipment.tracking_url || null,
-      carrier: tracking.carrier || shipment.carrier || null,
-      order_url: storefrontPath(`/order/${shipment.order_id}/confirmed`),
-      idempotency_key: emailIdempotencyKey("order-shipped", shipment.order_id),
-    },
-  })
 }
