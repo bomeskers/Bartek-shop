@@ -43,8 +43,7 @@ export async function GET(
   }
 
   const fulfillment = (order.fulfillments ?? []).find(
-    (item: { provider_id?: string | null }) =>
-      item.provider_id === SENDCLOUD_PROVIDER_ID
+    (item) => item?.provider_id === SENDCLOUD_PROVIDER_ID
   )
 
   let trackingNumber =
