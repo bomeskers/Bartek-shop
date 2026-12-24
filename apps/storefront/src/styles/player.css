@@ -277,6 +277,24 @@ body:has(.product-page, video) .player-tools .player-toggle {
   min-height: 6rem;
 }
 
+/* A short list leaves a gap above the footer rule. Stretch the last row
+   so the title and play icon sit in the middle of that band. */
+.site-modal .release-tracks ol {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.site-modal .release-tracks li:last-child {
+  display: flex;
+  flex: 1 1 auto;
+}
+
+.site-modal .release-tracks li:last-child button {
+  flex: 1 1 auto;
+}
+
 .player-footer {
   justify-content: space-between;
   border-top: 1px solid var(--ink-line);
