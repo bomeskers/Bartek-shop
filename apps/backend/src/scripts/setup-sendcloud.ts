@@ -290,6 +290,7 @@ export default async function setupSendcloud({ container }: ExecArgs) {
       "handle",
       "weight",
       "origin_country",
+      "hs_code",
       "variants.id",
       "shipping_profile.id",
     ],
@@ -304,6 +305,7 @@ export default async function setupSendcloud({ container }: ExecArgs) {
         id: product.id,
         weight: shipping.weight,
         origin_country: shipping.origin_country,
+        hs_code: shipping.hs_code,
         shipping_profile_id: shippingProfileId,
       },
     ]
@@ -326,6 +328,7 @@ export default async function setupSendcloud({ container }: ExecArgs) {
               id: variant.id,
               weight: shipping.weight,
               origin_country: shipping.origin_country,
+              hs_code: shipping.hs_code,
             },
           ]
         : []

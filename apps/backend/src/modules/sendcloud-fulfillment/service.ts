@@ -7,6 +7,11 @@ import {
   type ShippingOptionPackData,
 } from "../../lib/product-shipping"
 import { withoutCustomerEmail } from "../../lib/sendcloud-email"
+import {
+  ORDER_CUSTOMS_FIELDS,
+  sendcloudCustomsPayload,
+  type CustomsOrder,
+} from "../../lib/sendcloud-customs"
 
 const requirePlugin = createRequire(path.join(process.cwd(), "package.json"))
 const pluginProviderPath = requirePlugin.resolve(
@@ -44,7 +49,7 @@ type Query = {
     entity: string
     fields: string[]
     filters?: Record<string, unknown>
-  }) => Promise<{ data: Array<{ data?: { id?: string | number } | null }> }>
+  }) => Promise<{ data: Array<Record<string, unknown>> }>
 }
 
 type ProviderCradle = {
@@ -65,6 +70,9 @@ type ParcelItem = {
   quantity?: number
   value?: number
   product_id?: string
+  weight?: number
+  hs_code?: string | null
+  origin_country?: string | null
 }
 
 type ParcelData = {
@@ -123,9 +131,25 @@ const sendcloudJson = async (
   return body
 }
 
+const loadOrderForCustoms = async (
+  query: Query | undefined,
+  orderId?: string
+): Promise<CustomsOrder | null> => {
+  if (!query || !orderId) {
+    return null
+  }
+  const { data } = await query.graph({
+    entity: "order",
+    fields: ORDER_CUSTOMS_FIELDS,
+    filters: { id: orderId },
+  })
+  return (data[0] as CustomsOrder | undefined) ?? null
+}
+
 const createIncomingOrder = async (
   api: SendcloudApi,
-  parcelData: ParcelData
+  parcelData: ParcelData,
+  query?: Query
 ) => {
   const integrations = await sendcloudJson(api, "/integrations")
   const integration = (integrations?.data ?? []).find(
@@ -154,15 +178,39 @@ const createIncomingOrder = async (
         : null
   }
 
-  const items = (parcelData.parcel_items ?? []).map((item) => ({
-    name: item.description || "Item",
-    quantity: item.quantity ?? 1,
-    total_price: {
-      value: Number(item.value ?? 0) * (item.quantity ?? 1),
-      currency: "EUR",
+  const medusaOrder =
+    (await loadOrderForCustoms(query, parcelData.external_reference)) ?? {
+      id: parcelData.external_reference,
+      display_id: parcelData.order_number,
+      shipping_address: {
+        country_code: parcelData.country,
+      },
+    }
+  const customs = sendcloudCustomsPayload({
+    order: {
+      ...medusaOrder,
+      display_id: medusaOrder.display_id ?? parcelData.order_number,
+      shipping_address: {
+        country_code:
+          medusaOrder.shipping_address?.country_code ?? parcelData.country,
+        province: medusaOrder.shipping_address?.province,
+      },
     },
-    sku: item.product_id,
-  }))
+    parcelItems: parcelData.parcel_items,
+    country: parcelData.country,
+    province: medusaOrder.shipping_address?.province,
+  })
+  const items = customs.items.length
+    ? customs.items
+    : (parcelData.parcel_items ?? []).map((item) => ({
+        name: item.description || "Item",
+        quantity: item.quantity ?? 1,
+        total_price: {
+          value: Number(item.value ?? 0) * (item.quantity ?? 1),
+          currency: "EUR",
+        },
+        sku: item.product_id,
+      }))
   const total = items.reduce(
     (sum, item) => sum + Number(item.total_price.value),
     0
@@ -202,7 +250,13 @@ const createIncomingOrder = async (
           city: parcelData.city,
           country_code: parcelData.country,
           phone_number: parcelData.telephone,
+          ...(customs.state_province_code
+            ? { state_province_code: customs.state_province_code }
+            : {}),
         },
+        ...(customs.customs_details
+          ? { customs_details: customs.customs_details }
+          : {}),
         shipping_details: {
           is_local_pickup: false,
           delivery_indicator: deliveryIndicator,
@@ -338,7 +392,7 @@ class SendcloudFulfillmentService extends PluginService {
         if (!isClosedV2Parcels(error)) {
           throw error
         }
-        return createIncomingOrder(api, payload as ParcelData)
+        return createIncomingOrder(api, payload as ParcelData, this.query_)
       }
     }
 
@@ -365,7 +419,12 @@ class SendcloudFulfillmentService extends PluginService {
       fields: ["id", "data"],
       filters: { id: option.id },
     })
-    return data[0]?.data?.id ?? null
+    const optionData = data[0]?.data
+    if (optionData && typeof optionData === "object" && "id" in optionData) {
+      const id = (optionData as { id?: string | number }).id
+      return id ?? null
+    }
+    return null
   }
 
   async canCalculate(data: ShippingOptionLike) {

@@ -198,6 +198,15 @@ const orderFromPayload = (payload: unknown) => {
   return asRecord(data) ?? root
 }
 
+export const patchSendcloudOrder = async (
+  sendcloudId: string | number,
+  body: Record<string, unknown>
+) =>
+  sendcloudJson(`/orders/${sendcloudId}`, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  })
+
 export const findSendcloudOrder = async ({
   sendcloudId,
   orderId,

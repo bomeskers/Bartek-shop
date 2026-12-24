@@ -4,6 +4,7 @@ import {
   countrySupportsMailbox,
   effectivePackType,
   optionMatchesCart,
+  PRODUCT_SHIPPING,
   shippingOptionsContextFromCart,
 } from "../product-shipping"
 
@@ -162,6 +163,19 @@ describe("optionMatchesCart", () => {
         "be"
       )
     ).toBe(true)
+  })
+})
+
+describe("PRODUCT_SHIPPING", () => {
+  it("stores HS codes for the catalog", () => {
+    expect(PRODUCT_SHIPPING["bartek-t-shirt"].hs_code).toBe("610910")
+    expect(PRODUCT_SHIPPING["bartek-t-shirt-copy"].hs_code).toBe("610910")
+    expect(PRODUCT_SHIPPING["bartek-bartek-12-vinyl"].hs_code).toBe("852380")
+    expect(PRODUCT_SHIPPING["bartek-sunken-eyes-summertime-7-vinyl"].hs_code).toBe(
+      "852380"
+    )
+    expect(PRODUCT_SHIPPING["beach-ep-cassette"].hs_code).toBe("852329")
+    expect(PRODUCT_SHIPPING["bartek-lighter"].hs_code).toBe("961310")
   })
 })
 

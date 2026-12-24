@@ -10,6 +10,7 @@ import { mapKeys } from "lodash"
 import React, { useEffect, useMemo, useState } from "react"
 import AddressSelect from "../address-select"
 import CountrySelect from "../country-select"
+import ProvinceField from "../province-field"
 
 const ShippingAddress = ({
   customer,
@@ -96,10 +97,14 @@ const ShippingAddress = ({
       HTMLInputElement | HTMLInputElement | HTMLSelectElement
     >
   ) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
-    })
+    const { name, value } = e.target
+    setFormData((prevState) => ({
+      ...prevState,
+      [name]: value,
+      ...(name === "shipping_address.country_code"
+        ? { "shipping_address.province": "" }
+        : {}),
+    }))
   }
 
   return (
@@ -184,13 +189,12 @@ const ShippingAddress = ({
           required
           data-testid="shipping-country-select"
         />
-        <Input
-          label="State / Province"
+        <ProvinceField
           name="shipping_address.province"
-          autoComplete="address-level1"
+          countryCode={formData["shipping_address.country_code"]}
           value={formData["shipping_address.province"]}
           onChange={handleChange}
-          data-testid="shipping-province-input"
+          testId="shipping-province-input"
         />
       </div>
       <div className="my-8">

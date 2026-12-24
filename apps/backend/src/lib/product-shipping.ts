@@ -2,28 +2,47 @@ export type PackType = "mailbox" | "parcel"
 
 export const PRODUCT_SHIPPING: Record<
   string,
-  { weight: number; origin_country: string; pack_type: PackType }
+  {
+    weight: number
+    origin_country: string
+    hs_code: string
+    pack_type: PackType
+  }
 > = {
-  "bartek-lighter": { weight: 15, origin_country: "nl", pack_type: "mailbox" },
-  "bartek-t-shirt": { weight: 176, origin_country: "nl", pack_type: "mailbox" },
+  "bartek-lighter": {
+    weight: 15,
+    origin_country: "nl",
+    hs_code: "961310",
+    pack_type: "mailbox",
+  },
+  "bartek-t-shirt": {
+    weight: 176,
+    origin_country: "nl",
+    hs_code: "610910",
+    pack_type: "mailbox",
+  },
   "bartek-t-shirt-copy": {
     weight: 176,
     origin_country: "nl",
+    hs_code: "610910",
     pack_type: "mailbox",
   },
   "bartek-bartek-12-vinyl": {
     weight: 194,
     origin_country: "nl",
+    hs_code: "852380",
     pack_type: "parcel",
   },
   "bartek-sunken-eyes-summertime-7-vinyl": {
     weight: 80,
     origin_country: "nl",
+    hs_code: "852380",
     pack_type: "mailbox",
   },
   "beach-ep-cassette": {
     weight: 80,
     origin_country: "nl",
+    hs_code: "852329",
     pack_type: "mailbox",
   },
 }

@@ -612,6 +612,7 @@ export default async function importBartek({ container }: ExecArgs) {
         allow_backorder: product.is_on_backorder,
         weight: PRODUCT_SHIPPING[product.slug]?.weight,
         origin_country: PRODUCT_SHIPPING[product.slug]?.origin_country,
+        hs_code: PRODUCT_SHIPPING[product.slug]?.hs_code,
         prices: [
           {
             amount: Number(product.prices.price) / 100,
@@ -635,6 +636,7 @@ export default async function importBartek({ container }: ExecArgs) {
       sales_channels: [{ id: salesChannelId }],
       weight: PRODUCT_SHIPPING[product.slug]?.weight,
       origin_country: PRODUCT_SHIPPING[product.slug]?.origin_country,
+      hs_code: PRODUCT_SHIPPING[product.slug]?.hs_code,
       shipping_profile_id: shippingProfileId,
     })
   }

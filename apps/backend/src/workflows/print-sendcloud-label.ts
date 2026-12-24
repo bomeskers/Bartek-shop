@@ -14,12 +14,18 @@ import {
 import { useQueryGraphStep } from "@medusajs/medusa/core-flows"
 import { applyShipmentTracking } from "../lib/sendcloud-tracking"
 import {
+  sendcloudCustomsPayload,
+  sendcloudOrderPatchFromCustoms,
+  type CustomsOrder,
+} from "../lib/sendcloud-customs"
+import {
   createSendcloudLabel,
   downloadParcelLabel,
   findAnnouncedParcel,
   findSendcloudOrder,
   mapShippingMethodToOptionCode,
   parcelIdFromFulfillmentData,
+  patchSendcloudOrder,
   resolveSendcloudIntegrationId,
   SENDCLOUD_PROVIDER_ID,
 } from "../lib/sendcloud-labels"
@@ -42,7 +48,7 @@ type SendcloudShipmentService = {
   getShipmentByOrderId: (orderId: string) => Promise<SendcloudShipment[]>
 }
 
-type OrderForLabel = {
+type OrderForLabel = CustomsOrder & {
   id: string
   display_id?: string | number | null
   fulfillments?: Array<{
@@ -209,6 +215,19 @@ const printSendcloudLabelStep = createStep(
       )
     }
 
+    const customs = sendcloudCustomsPayload({
+      order,
+      country: order.shipping_address?.country_code,
+      province: order.shipping_address?.province,
+    })
+    await patchSendcloudOrder(
+      String(incoming.id),
+      sendcloudOrderPatchFromCustoms({
+        sendcloudOrder: incoming,
+        customs,
+      })
+    )
+
     const created = await createSendcloudLabel({
       integrationId: await resolveSendcloudIntegrationId(),
       orderId: order.id,
@@ -248,6 +267,25 @@ export const printSendcloudLabelWorkflow = createWorkflow(
       fields: [
         "id",
         "display_id",
+        "shipping_address.country_code",
+        "shipping_address.province",
+        "items.title",
+        "items.quantity",
+        "items.unit_price",
+        "items.product_handle",
+        "items.variant_sku",
+        "items.variant.sku",
+        "items.variant.hs_code",
+        "items.variant.weight",
+        "items.variant.origin_country",
+        "items.variant.product.handle",
+        "items.variant.product.hs_code",
+        "items.variant.product.weight",
+        "items.variant.product.origin_country",
+        "items.product.handle",
+        "items.product.hs_code",
+        "items.product.weight",
+        "items.product.origin_country",
         "fulfillments.id",
         "fulfillments.provider_id",
         "fulfillments.data",

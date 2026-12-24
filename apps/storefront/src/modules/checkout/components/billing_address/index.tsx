@@ -2,6 +2,7 @@ import { HttpTypes } from "@medusajs/types"
 import Input from "@modules/common/components/input"
 import React, { useState } from "react"
 import CountrySelect from "../country-select"
+import ProvinceField from "../province-field"
 
 const BillingAddress = ({ cart }: { cart: HttpTypes.StoreCart | null }) => {
   const [formData, setFormData] = useState<Record<string, string>>({
@@ -21,10 +22,14 @@ const BillingAddress = ({ cart }: { cart: HttpTypes.StoreCart | null }) => {
       HTMLInputElement | HTMLInputElement | HTMLSelectElement
     >
   ) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
-    })
+    const { name, value } = e.target
+    setFormData((prevState) => ({
+      ...prevState,
+      [name]: value,
+      ...(name === "billing_address.country_code"
+        ? { "billing_address.province": "" }
+        : {}),
+    }))
   }
 
   return (
@@ -90,13 +95,12 @@ const BillingAddress = ({ cart }: { cart: HttpTypes.StoreCart | null }) => {
           required
           data-testid="billing-country-select"
         />
-        <Input
-          label="State / Province"
+        <ProvinceField
           name="billing_address.province"
-          autoComplete="address-level1"
+          countryCode={formData["billing_address.country_code"]}
           value={formData["billing_address.province"]}
           onChange={handleChange}
-          data-testid="billing-province-input"
+          testId="billing-province-input"
         />
         <Input
           label="Phone"
