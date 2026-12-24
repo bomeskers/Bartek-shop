@@ -245,16 +245,22 @@ const itemHandle = (item: CustomsLineItem) =>
   item.variant?.product?.handle ??
   null
 
+const digitsOnly = (value?: string | null) => value?.replace(/\D/g, "") ?? ""
+
 export const hsCodeForItem = (item: CustomsLineItem) => {
   const fromCatalog = catalogForHandle(itemHandle(item))?.hs_code
-  const code =
+  const stored =
     item.hs_code ||
     item.variant?.hs_code ||
     item.variant?.product?.hs_code ||
     item.product?.hs_code ||
-    fromCatalog ||
     ""
-  return code.trim()
+  const storedDigits = digitsOnly(stored)
+  const catalogDigits = digitsOnly(fromCatalog)
+  if (catalogDigits.length === 10 && storedDigits.length !== 10) {
+    return catalogDigits
+  }
+  return storedDigits || catalogDigits
 }
 
 export const weightKgForItem = (
@@ -303,6 +309,12 @@ const requireCustomsItemFields = (
       `HS code is required for ${item.name}`
     )
   }
+  if (item.hs_code.length !== 10) {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      `HS code for ${item.name} must have 10 digits`
+    )
+  }
   if (!item.measurement?.weight.value) {
     throw new MedusaError(
       MedusaError.Types.INVALID_DATA,
@@ -331,8 +343,28 @@ export const sendcloudItemsFromParcel = ({
         origin_country: item.origin_country,
       }))
 
+  const usedParcelItems = new Set<number>()
+  const parcelItemFor = (item: CustomsLineItem, index: number) => {
+    const sku = item.variant_sku || item.variant?.sku
+    if (sku && parcelItems?.length) {
+      const matchIndex = parcelItems.findIndex(
+        (parcelItem, parcelIndex) =>
+          !usedParcelItems.has(parcelIndex) && parcelItem.product_id === sku
+      )
+      if (matchIndex >= 0) {
+        usedParcelItems.add(matchIndex)
+        return parcelItems[matchIndex]
+      }
+    }
+    if (parcelItems?.[index] && !usedParcelItems.has(index)) {
+      usedParcelItems.add(index)
+      return parcelItems[index]
+    }
+    return undefined
+  }
+
   return sourceItems.map((item, index) => {
-    const parcelItem = parcelItems?.[index]
+    const parcelItem = parcelItemFor(item, index)
     const quantity = Math.max(
       1,
       Number(item.quantity ?? parcelItem?.quantity ?? 1)
@@ -437,13 +469,33 @@ export const sendcloudOrderPatchFromCustoms = ({
   const details =
     sendcloudOrder.order_details &&
     typeof sendcloudOrder.order_details === "object"
-      ? (sendcloudOrder.order_details as { order_items?: Array<{ name?: string }> })
+      ? (sendcloudOrder.order_details as {
+          order_items?: Array<{ name?: string; sku?: string }>
+        })
       : null
   const existingItems = details?.order_items ?? []
-  const orderItems = customs.items.map((item, index) => ({
-    ...item,
-    name: existingItems[index]?.name || item.name,
-  }))
+  const usedExisting = new Set<number>()
+  const orderItems = customs.items.map((item, index) => {
+    const skuMatch = item.sku
+      ? existingItems.findIndex(
+          (existing, existingIndex) =>
+            !usedExisting.has(existingIndex) && existing.sku === item.sku
+        )
+      : -1
+    const existingIndex =
+      skuMatch >= 0
+        ? skuMatch
+        : existingItems[index] && !usedExisting.has(index)
+          ? index
+          : -1
+    if (existingIndex >= 0) {
+      usedExisting.add(existingIndex)
+    }
+    return {
+      ...item,
+      name: existingItems[existingIndex]?.name || item.name,
+    }
+  })
 
   return {
     shipping_address: {

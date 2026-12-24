@@ -12,37 +12,37 @@ export const PRODUCT_SHIPPING: Record<
   "bartek-lighter": {
     weight: 0.015,
     origin_country: "nl",
-    hs_code: "961310",
+    hs_code: "9613100000",
     pack_type: "mailbox",
   },
   "bartek-t-shirt": {
     weight: 0.176,
     origin_country: "nl",
-    hs_code: "610910",
+    hs_code: "6109100010",
     pack_type: "mailbox",
   },
   "bartek-t-shirt-copy": {
     weight: 0.176,
     origin_country: "nl",
-    hs_code: "610910",
+    hs_code: "6109100010",
     pack_type: "mailbox",
   },
   "bartek-bartek-12-vinyl": {
     weight: 0.194,
     origin_country: "nl",
-    hs_code: "852380",
+    hs_code: "8523809000",
     pack_type: "parcel",
   },
   "bartek-sunken-eyes-summertime-7-vinyl": {
     weight: 0.08,
     origin_country: "nl",
-    hs_code: "852380",
+    hs_code: "8523809000",
     pack_type: "mailbox",
   },
   "beach-ep-cassette": {
     weight: 0.08,
     origin_country: "nl",
-    hs_code: "852329",
+    hs_code: "8523291900",
     pack_type: "mailbox",
   },
 }

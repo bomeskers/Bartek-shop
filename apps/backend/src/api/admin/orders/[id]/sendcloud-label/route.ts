@@ -4,10 +4,7 @@ import type {
 } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { printSendcloudLabelWorkflow } from "../../../../../workflows/print-sendcloud-label"
-import {
-  parcelIdFromFulfillmentData,
-  SENDCLOUD_PROVIDER_ID,
-} from "../../../../../lib/sendcloud-labels"
+import { SENDCLOUD_PROVIDER_ID } from "../../../../../lib/sendcloud-labels"
 
 type SendcloudShipmentService = {
   getShipmentByOrderId: (orderId: string) => Promise<
@@ -17,6 +14,27 @@ type SendcloudShipmentService = {
       sendcloud_id?: string | null
     }>
   >
+}
+
+const labelErrorMessage = (error: unknown) => {
+  if (error instanceof Error && error.message) {
+    return error.message
+  }
+  if (error && typeof error === "object") {
+    const record = error as {
+      message?: unknown
+      errors?: Array<{ message?: unknown; error?: { message?: unknown } }>
+    }
+    if (typeof record.message === "string" && record.message) {
+      return record.message
+    }
+    const nested =
+      record.errors?.[0]?.error?.message ?? record.errors?.[0]?.message
+    if (typeof nested === "string" && nested) {
+      return nested
+    }
+  }
+  return "Could not create the shipping label"
 }
 
 export async function GET(
@@ -68,11 +86,7 @@ export async function GET(
 
   res.json({
     can_print: !!fulfillment,
-    has_label: !!(
-      parcelIdFromFulfillmentData(
-        (fulfillment?.data ?? null) as Record<string, unknown> | null
-      ) || trackingNumber
-    ),
+    has_label: !!trackingNumber,
     tracking_number: trackingNumber,
     tracking_url: trackingUrl,
   })
@@ -97,10 +111,6 @@ export async function POST(
     }
     res.send(pdf)
   } catch (error) {
-    const message =
-      error instanceof Error && error.message
-        ? error.message
-        : "Could not create the shipping label"
-    res.status(400).json({ message })
+    res.status(400).json({ message: labelErrorMessage(error) })
   }
 }

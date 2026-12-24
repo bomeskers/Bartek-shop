@@ -22,7 +22,7 @@ const usOrder = {
       variant: {
         sku: "005-1",
         weight: 0.176,
-        hs_code: "610910",
+        hs_code: "6109100010",
       },
     },
   ],
@@ -59,7 +59,7 @@ describe("sendcloud customs", () => {
     expect(payload.items[0]).toMatchObject({
       name: "BARTEK T-shirt",
       quantity: 1,
-      hs_code: "610910",
+      hs_code: "6109100010",
       country_of_origin: "NL",
       measurement: { weight: { value: 0.176, unit: "kg" } },
       unit_price: { value: 35, currency: "EUR" },
@@ -158,7 +158,7 @@ describe("sendcloud customs", () => {
     const patch = sendcloudOrderPatchFromCustoms({
       sendcloudOrder: {
         order_details: {
-          order_items: [{ name: "BARTEK T-shirt - Small / Man" }],
+          order_items: [{ name: "BARTEK T-shirt - Small / Man", sku: "005-1" }],
         },
       },
       customs,
@@ -169,6 +169,112 @@ describe("sendcloud customs", () => {
     expect(patch.order_details.order_items[0].name).toBe(
       "BARTEK T-shirt - Small / Man"
     )
-    expect(patch.order_details.order_items[0].hs_code).toBe("610910")
+    expect(patch.order_details.order_items[0].hs_code).toBe("6109100010")
+  })
+
+  it("upgrades a legacy 6-digit HS code to the 10-digit catalog code", () => {
+    const payload = sendcloudCustomsPayload({
+      order: {
+        ...usOrder,
+        items: [
+          {
+            ...usOrder.items[0],
+            variant: {
+              ...usOrder.items[0].variant,
+              hs_code: "610910",
+            },
+          },
+        ],
+      },
+      country: "US",
+      province: "NY",
+    })
+
+    expect(payload.items[0].hs_code).toBe("6109100010")
+  })
+
+  it("matches parcel descriptions by SKU when item order differs", () => {
+    const payload = sendcloudCustomsPayload({
+      order: {
+        id: "order_us",
+        display_id: 4,
+        shipping_address: { country_code: "us", province: "VT" },
+        items: [
+          {
+            title: "BARTEK Lighter",
+            quantity: 1,
+            unit_price: 3,
+            product_handle: "bartek-lighter",
+            variant_sku: "004",
+          },
+          {
+            title: "BARTEK T-shirt",
+            quantity: 1,
+            unit_price: 20,
+            product_handle: "bartek-t-shirt",
+            variant_sku: "005-5",
+          },
+        ],
+      },
+      parcelItems: [
+        { description: "BARTEK T-shirt - Large / Man", product_id: "005-5" },
+        { description: "BARTEK Lighter - BARTEK Lighter", product_id: "004" },
+      ],
+      country: "US",
+      province: "VT",
+    })
+
+    expect(payload.items.map((item) => [item.sku, item.name, item.hs_code])).toEqual(
+      [
+        ["004", "BARTEK Lighter - BARTEK Lighter", "9613100000"],
+        ["005-5", "BARTEK T-shirt - Large / Man", "6109100010"],
+      ]
+    )
+  })
+
+  it("matches patched Sendcloud names by SKU when item order differs", () => {
+    const customs = sendcloudCustomsPayload({
+      order: {
+        id: "order_us",
+        display_id: 4,
+        shipping_address: { country_code: "us", province: "VT" },
+        items: [
+          {
+            title: "BARTEK Lighter",
+            quantity: 1,
+            unit_price: 3,
+            product_handle: "bartek-lighter",
+            variant_sku: "004",
+          },
+          {
+            title: "BARTEK T-shirt",
+            quantity: 1,
+            unit_price: 20,
+            product_handle: "bartek-t-shirt",
+            variant_sku: "005-5",
+          },
+        ],
+      },
+      country: "US",
+      province: "VT",
+    })
+    const patch = sendcloudOrderPatchFromCustoms({
+      sendcloudOrder: {
+        order_details: {
+          order_items: [
+            { name: "BARTEK T-shirt - Large / Man", sku: "005-5" },
+            { name: "BARTEK Lighter - BARTEK Lighter", sku: "004" },
+          ],
+        },
+      },
+      customs,
+    })
+
+    expect(
+      patch.order_details.order_items.map((item) => [item.sku, item.name, item.hs_code])
+    ).toEqual([
+      ["004", "BARTEK Lighter - BARTEK Lighter", "9613100000"],
+      ["005-5", "BARTEK T-shirt - Large / Man", "6109100010"],
+    ])
   })
 })

@@ -176,14 +176,14 @@ describe("PRODUCT_SHIPPING", () => {
   })
 
   it("stores HS codes for the catalog", () => {
-    expect(PRODUCT_SHIPPING["bartek-t-shirt"].hs_code).toBe("610910")
-    expect(PRODUCT_SHIPPING["bartek-t-shirt-copy"].hs_code).toBe("610910")
-    expect(PRODUCT_SHIPPING["bartek-bartek-12-vinyl"].hs_code).toBe("852380")
+    expect(PRODUCT_SHIPPING["bartek-t-shirt"].hs_code).toBe("6109100010")
+    expect(PRODUCT_SHIPPING["bartek-t-shirt-copy"].hs_code).toBe("6109100010")
+    expect(PRODUCT_SHIPPING["bartek-bartek-12-vinyl"].hs_code).toBe("8523809000")
     expect(PRODUCT_SHIPPING["bartek-sunken-eyes-summertime-7-vinyl"].hs_code).toBe(
-      "852380"
+      "8523809000"
     )
-    expect(PRODUCT_SHIPPING["beach-ep-cassette"].hs_code).toBe("852329")
-    expect(PRODUCT_SHIPPING["bartek-lighter"].hs_code).toBe("961310")
+    expect(PRODUCT_SHIPPING["beach-ep-cassette"].hs_code).toBe("8523291900")
+    expect(PRODUCT_SHIPPING["bartek-lighter"].hs_code).toBe("9613100000")
   })
 })
 
