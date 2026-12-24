@@ -1,0 +1,103 @@
+import {
+  decodeLabelFile,
+  isRetryableLabelError,
+  parcelFromShipmentPayload,
+  parseCreatedLabel,
+  sendcloudErrorMessage,
+  sendcloudV3BaseUrl,
+  shippingOptionCodeFromCompat,
+} from "../sendcloud-labels"
+
+describe("sendcloud labels", () => {
+  it("builds the v3 base URL from the v2 env default", () => {
+    expect(sendcloudV3BaseUrl("https://panel.sendcloud.sc/api/v2")).toBe(
+      "https://panel.sendcloud.sc/api/v3"
+    )
+  })
+
+  it("reads a shipping option code from the compat payload", () => {
+    expect(shippingOptionCodeFromCompat("postnl:standard")).toBe(
+      "postnl:standard"
+    )
+    expect(shippingOptionCodeFromCompat("null")).toBeNull()
+    expect(shippingOptionCodeFromCompat(null)).toBeNull()
+  })
+
+  it("parses a synchronous label response", () => {
+    const pdf = Buffer.from("%PDF-label")
+    expect(
+      parseCreatedLabel({
+        data: [
+          {
+            parcel_id: 420,
+            tracking_number: "3SBARTEK",
+            tracking_url: "https://tracking.example/3SBARTEK",
+            ship_with: {
+              properties: { shipping_option_code: "postnl:standard" },
+            },
+            label: {
+              file: pdf.toString("base64"),
+              mime_type: "application/pdf",
+            },
+          },
+        ],
+      })
+    ).toEqual({
+      parcel_id: "420",
+      tracking_number: "3SBARTEK",
+      tracking_url: "https://tracking.example/3SBARTEK",
+      carrier: "postnl:standard",
+      pdf,
+      created: true,
+    })
+  })
+
+  it("retries when Sendcloud has not prepared the incoming order yet", () => {
+    expect(
+      isRetryableLabelError(
+        404,
+        '{"errors":[{"code":"not_found_requested_orders"}]}'
+      )
+    ).toBe(true)
+    expect(isRetryableLabelError(422, "invalid address")).toBe(false)
+  })
+
+  it("reads a Sendcloud error detail", () => {
+    expect(
+      sendcloudErrorMessage(
+        422,
+        '{"errors":[{"detail":"Postal code is invalid"}]}'
+      )
+    ).toBe("Sendcloud returned 422: Postal code is invalid")
+  })
+
+  it("reads an announced parcel from a shipment list", () => {
+    expect(
+      parcelFromShipmentPayload({
+        data: [
+          {
+            carrier: { name: "PostNL" },
+            parcels: [
+              {
+                id: 383707309,
+                tracking_number: "3SBARTEK",
+                tracking_url: "https://tracking.example/3SBARTEK",
+              },
+            ],
+          },
+        ],
+      })
+    ).toEqual({
+      parcel_id: "383707309",
+      tracking_number: "3SBARTEK",
+      tracking_url: "https://tracking.example/3SBARTEK",
+      carrier: "PostNL",
+    })
+  })
+
+  it("decodes a base64 label file", () => {
+    expect(decodeLabelFile(Buffer.from("%PDF").toString("base64")).toString()).toBe(
+      "%PDF"
+    )
+  })
+})

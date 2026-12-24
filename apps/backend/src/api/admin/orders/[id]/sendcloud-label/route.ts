@@ -1,0 +1,99 @@
+import type {
+  AuthenticatedMedusaRequest,
+  MedusaResponse,
+} from "@medusajs/framework/http"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+import { printSendcloudLabelWorkflow } from "../../../../../workflows/print-sendcloud-label"
+import {
+  parcelIdFromFulfillmentData,
+  SENDCLOUD_PROVIDER_ID,
+} from "../../../../../lib/sendcloud-labels"
+
+type SendcloudShipmentService = {
+  getShipmentByOrderId: (orderId: string) => Promise<
+    Array<{
+      tracking_number?: string | null
+      tracking_url?: string | null
+      sendcloud_id?: string | null
+    }>
+  >
+}
+
+export async function GET(
+  req: AuthenticatedMedusaRequest,
+  res: MedusaResponse
+) {
+  const query = req.scope.resolve(ContainerRegistrationKeys.QUERY)
+  const { data: orders } = await query.graph({
+    entity: "order",
+    fields: [
+      "id",
+      "fulfillments.id",
+      "fulfillments.provider_id",
+      "fulfillments.data",
+      "fulfillments.labels.tracking_number",
+      "fulfillments.labels.tracking_url",
+    ],
+    filters: { id: req.params.id },
+  })
+  const order = orders[0]
+  if (!order) {
+    res.status(404).json({ message: "Order not found" })
+    return
+  }
+
+  const fulfillment = (order.fulfillments ?? []).find(
+    (item: { provider_id?: string | null }) =>
+      item.provider_id === SENDCLOUD_PROVIDER_ID
+  )
+
+  let trackingNumber =
+    fulfillment?.labels?.[0]?.tracking_number ??
+    (typeof fulfillment?.data?.tracking_number === "string"
+      ? fulfillment.data.tracking_number
+      : null)
+  let trackingUrl =
+    fulfillment?.labels?.[0]?.tracking_url ??
+    (typeof fulfillment?.data?.tracking_url === "string"
+      ? fulfillment.data.tracking_url
+      : null)
+
+  try {
+    const sendcloud = req.scope.resolve("sendcloud") as SendcloudShipmentService
+    const shipment = (await sendcloud.getShipmentByOrderId(order.id))[0]
+    trackingNumber = trackingNumber || shipment?.tracking_number || null
+    trackingUrl = trackingUrl || shipment?.tracking_url || null
+  } catch {
+    // Sendcloud plugin is optional when keys are missing.
+  }
+
+  res.json({
+    can_print: !!fulfillment,
+    has_label: !!(
+      parcelIdFromFulfillmentData(
+        (fulfillment?.data ?? null) as Record<string, unknown> | null
+      ) || trackingNumber
+    ),
+    tracking_number: trackingNumber,
+    tracking_url: trackingUrl,
+  })
+}
+
+export async function POST(
+  req: AuthenticatedMedusaRequest,
+  res: MedusaResponse
+) {
+  const { result } = await printSendcloudLabelWorkflow(req.scope).run({
+    input: { order_id: req.params.id },
+  })
+  const pdf = Buffer.from(result.pdf_base64, "base64")
+  const filename = `label-${req.params.id}.pdf`
+
+  res.setHeader("Content-Type", "application/pdf")
+  res.setHeader("Content-Disposition", `inline; filename="${filename}"`)
+  res.setHeader("X-Sendcloud-Created", result.created ? "true" : "false")
+  if (result.tracking_number) {
+    res.setHeader("X-Tracking-Number", result.tracking_number)
+  }
+  res.send(pdf)
+}

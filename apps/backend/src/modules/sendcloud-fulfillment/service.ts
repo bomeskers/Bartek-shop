@@ -140,13 +140,18 @@ const createIncomingOrder = async (
   }
 
   const methodId = Number(parcelData.shipping_method)
-  let deliveryIndicator = "Home delivery"
+  const deliveryIndicator = "Home delivery"
+  let shippingOptionCode: string | null = null
   if (Number.isFinite(methodId) && methodId > 0) {
     const mapped = await sendcloudJson(api, "/compat/shipping-options", {
       method: "POST",
       body: JSON.stringify({ shipping_method_ids: [methodId] }),
     })
-    deliveryIndicator = mapped?.data?.[String(methodId)] || deliveryIndicator
+    const mappedCode = mapped?.data?.[String(methodId)]
+    shippingOptionCode =
+      typeof mappedCode === "string" && mappedCode && mappedCode !== "null"
+        ? mappedCode
+        : null
   }
 
   const items = (parcelData.parcel_items ?? []).map((item) => ({
@@ -207,6 +212,16 @@ const createIncomingOrder = async (
               unit: "kg",
             },
           },
+          ...(shippingOptionCode
+            ? {
+                ship_with: {
+                  type: "shipping_option_code",
+                  properties: {
+                    shipping_option_code: shippingOptionCode,
+                  },
+                },
+              }
+            : {}),
         },
       },
     ]),
@@ -224,7 +239,7 @@ const createIncomingOrder = async (
     id: order.id,
     tracking_number: null,
     tracking_url: null,
-    carrier: { name: deliveryIndicator },
+    carrier: { name: shippingOptionCode || deliveryIndicator },
     status: { message: "Incoming" },
     sendcloud_order: order,
   }

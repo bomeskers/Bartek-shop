@@ -254,12 +254,9 @@ module.exports = defineConfig({
     disable: process.env.DISABLE_MEDUSA_ADMIN === "true",
     backendUrl: process.env.MEDUSA_BACKEND_URL,
     storefrontUrl: process.env.STOREFRONT_URL,
-    vite: (config) => ({
-      ...config,
+    vite: () => ({
       resolve: {
-        ...config.resolve,
         alias: {
-          ...(config.resolve?.alias ?? {}),
           "@medusajs/icons/dist/components/rocket-launch": rocketLaunchIcon,
         },
       },

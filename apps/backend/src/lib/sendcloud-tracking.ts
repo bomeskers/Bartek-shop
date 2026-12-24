@@ -4,6 +4,7 @@ import {
   Modules,
 } from "@medusajs/framework/utils"
 import { updateFulfillmentWorkflow } from "@medusajs/medusa/core-flows"
+import { sendcloudV3BaseUrl } from "./sendcloud-labels"
 import {
   emailIdempotencyKey,
   SHIPPED_WITHOUT_TRACKING_AFTER_MS,
@@ -135,10 +136,21 @@ export const fetchSendcloudTracking = async (
   }
 
   const order = await fetchJson(`${v3BaseUrl(v2Base)}/orders/${sendcloudId}`)
-  if (!order) {
-    return parcel ? extractTracking(parcel) : null
+  if (order) {
+    const tracking = extractTracking(order)
+    if (tracking.tracking_number || tracking.tracking_url) {
+      return tracking
+    }
   }
-  return extractTracking(order)
+
+  const shipment = await fetchJson(
+    `${sendcloudV3BaseUrl(v2Base)}/shipments/${sendcloudId}`
+  )
+  if (shipment) {
+    return extractTracking(shipment)
+  }
+
+  return parcel || order ? extractTracking(parcel ?? order) : null
 }
 
 export const findShipmentForParcel = async (
@@ -212,6 +224,7 @@ const persistFulfillmentTracking = async (
         tracking_number: tracking.tracking_number,
         tracking_url: tracking.tracking_url,
         carrier: tracking.carrier ?? currentData.carrier,
+        ...(tracking.parcel_id ? { parcel_id: tracking.parcel_id } : {}),
       },
     },
   })
