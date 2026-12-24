@@ -66,7 +66,7 @@ export const metadata: Metadata = {
     template: "%s",
   },
   description:
-    "Website for Amsterdam garage/noise rock trio BARTEK. Music, shows, videos and merch.",
+    "Website for Amsterdam garage/noise rock band BARTEK. Music, shows, videos and merch.",
 }
 
 export const viewport: Viewport = {

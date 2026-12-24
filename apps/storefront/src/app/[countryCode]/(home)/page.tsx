@@ -18,7 +18,7 @@ export async function generateMetadata(props: {
   return {
     title: "BARTEK | Fuzzrock from Amsterdam",
     description:
-      "Website for Amsterdam garage/noise rock trio BARTEK. Music, shows, videos and merch.",
+      "Website for Amsterdam garage/noise rock band BARTEK. Music, shows, videos and merch.",
     alternates: {
       canonical: `${origin}/${countryCode}`,
       languages: {
