@@ -2,6 +2,7 @@ import { createRequire } from "module"
 import path from "path"
 import { MedusaError } from "@medusajs/framework/utils"
 import {
+  catalogWeightGrams,
   optionMatchesCart,
   type PackItem,
   type ShippingOptionPackData,
@@ -10,6 +11,7 @@ import { withoutCustomerEmail } from "../../lib/sendcloud-email"
 import {
   ORDER_CUSTOMS_FIELDS,
   sendcloudCustomsPayload,
+  weightKgForItem,
   type CustomsOrder,
 } from "../../lib/sendcloud-customs"
 
@@ -186,6 +188,25 @@ const createIncomingOrder = async (
         country_code: parcelData.country,
       },
     }
+  const orderWeightKg = (medusaOrder.items ?? []).reduce(
+    (total, item, index) => {
+      const kg = weightKgForItem(item, parcelData.parcel_items?.[index]) ?? 0
+      return total + kg * Math.max(1, Number(item.quantity ?? 1))
+    },
+    0
+  )
+  const parcelItems = (parcelData.parcel_items ?? []).map((item, index) => {
+    const kg = weightKgForItem(medusaOrder.items?.[index] ?? {}, item)
+    return kg != null ? { ...item, weight: kg } : item
+  })
+  const weightedParcel =
+    orderWeightKg > 0
+      ? {
+          ...parcelData,
+          weight: Math.round(orderWeightKg * 1000) / 1000,
+          ...(parcelData.parcel_items ? { parcel_items: parcelItems } : {}),
+        }
+      : parcelData
   const customs = sendcloudCustomsPayload({
     order: {
       ...medusaOrder,
@@ -196,13 +217,13 @@ const createIncomingOrder = async (
         province: medusaOrder.shipping_address?.province,
       },
     },
-    parcelItems: parcelData.parcel_items,
-    country: parcelData.country,
+    parcelItems: weightedParcel.parcel_items,
+    country: weightedParcel.country,
     province: medusaOrder.shipping_address?.province,
   })
   const items = customs.items.length
     ? customs.items
-    : (parcelData.parcel_items ?? []).map((item) => ({
+    : (weightedParcel.parcel_items ?? []).map((item) => ({
         name: item.description || "Item",
         quantity: item.quantity ?? 1,
         total_price: {
@@ -262,7 +283,7 @@ const createIncomingOrder = async (
           delivery_indicator: deliveryIndicator,
           measurement: {
             weight: {
-              value: parcelData.weight ?? 0.1,
+              value: weightedParcel.weight ?? 0.1,
               unit: "kg",
             },
           },
@@ -331,11 +352,12 @@ const sendcloudMethodId = (option: ShippingOptionLike) => {
 const withPluginWeights = (context: PriceContext) => {
   const cart = context.cart ?? context
   const items = (cart.items ?? []).map((item) => {
-    const weight =
+    const weight = catalogWeightGrams(
       item.variant?.weight ??
-      item.product?.weight ??
-      item.variant?.product?.weight ??
-      0
+        item.product?.weight ??
+        item.variant?.product?.weight ??
+        0
+    )
     return {
       ...item,
       variant: {

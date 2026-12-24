@@ -1,5 +1,5 @@
 import { MedusaError } from "@medusajs/framework/utils"
-import { PRODUCT_SHIPPING } from "./product-shipping"
+import { catalogWeightKg, PRODUCT_SHIPPING } from "./product-shipping"
 
 export const ORIGIN_COUNTRY = "NL"
 export const CUSTOMS_SHIPMENT_TYPE = "commercial_goods"
@@ -192,14 +192,6 @@ const numeric = (value: number | string | null | undefined) => {
 
 const roundKg = (value: number) => Math.round(value * 1000) / 1000
 
-export const weightKgFromGrams = (grams: number | string | null | undefined) => {
-  const amount = numeric(grams)
-  if (amount == null || amount <= 0) {
-    return null
-  }
-  return roundKg(amount / 1000)
-}
-
 export const normalizeStateProvinceCode = (
   country?: string | null,
   province?: string | null
@@ -269,15 +261,15 @@ export const weightKgForItem = (
   item: CustomsLineItem,
   parcelItem?: ParcelCustomsItem
 ) => {
-  const grams =
-    numeric(item.weight) ??
-    numeric(item.variant?.weight) ??
-    numeric(item.variant?.product?.weight) ??
-    numeric(item.product?.weight) ??
-    catalogForHandle(itemHandle(item))?.weight ??
+  const kg =
+    catalogWeightKg(item.weight) ??
+    catalogWeightKg(item.variant?.weight) ??
+    catalogWeightKg(item.variant?.product?.weight) ??
+    catalogWeightKg(item.product?.weight) ??
+    catalogWeightKg(catalogForHandle(itemHandle(item))?.weight) ??
     null
-  if (grams != null && grams > 0) {
-    return weightKgFromGrams(grams)
+  if (kg != null && kg > 0) {
+    return kg
   }
   const parcelKg = numeric(parcelItem?.weight)
   if (parcelKg != null && parcelKg > 0) {
@@ -335,7 +327,7 @@ export const sendcloudItemsFromParcel = ({
         quantity: item.quantity,
         unit_price: item.value,
         hs_code: item.hs_code,
-        weight: item.weight != null ? item.weight * 1000 : null,
+        weight: item.weight ?? null,
         origin_country: item.origin_country,
       }))
 

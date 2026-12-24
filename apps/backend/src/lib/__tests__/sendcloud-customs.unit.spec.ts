@@ -21,7 +21,7 @@ const usOrder = {
       product_handle: "bartek-t-shirt",
       variant: {
         sku: "005-1",
-        weight: 176,
+        weight: 0.176,
         hs_code: "610910",
       },
     },
@@ -63,6 +63,29 @@ describe("sendcloud customs", () => {
       country_of_origin: "NL",
       measurement: { weight: { value: 0.176, unit: "kg" } },
       unit_price: { value: 35, currency: "EUR" },
+    })
+  })
+
+  it("keeps a legacy gram weight in kilograms for Sendcloud", () => {
+    const payload = sendcloudCustomsPayload({
+      order: {
+        ...usOrder,
+        items: [
+          {
+            ...usOrder.items[0],
+            variant: {
+              ...usOrder.items[0].variant,
+              weight: 176,
+            },
+          },
+        ],
+      },
+      country: "US",
+      province: "NY",
+    })
+
+    expect(payload.items[0].measurement).toEqual({
+      weight: { value: 0.176, unit: "kg" },
     })
   })
 
@@ -116,7 +139,7 @@ describe("sendcloud customs", () => {
               quantity: 1,
               unit_price: 10,
               product_handle: "unknown-product",
-              weight: 100,
+              weight: 0.1,
             },
           ],
         },

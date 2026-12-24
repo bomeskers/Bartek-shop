@@ -1,6 +1,7 @@
 import {
   cartPackType,
   cartWeightGrams,
+  catalogWeightKg,
   countrySupportsMailbox,
   effectivePackType,
   optionMatchesCart,
@@ -167,6 +168,13 @@ describe("optionMatchesCart", () => {
 })
 
 describe("PRODUCT_SHIPPING", () => {
+  it("stores catalog weights in kilograms", () => {
+    expect(PRODUCT_SHIPPING["bartek-lighter"].weight).toBe(0.015)
+    expect(PRODUCT_SHIPPING["bartek-t-shirt"].weight).toBe(0.176)
+    expect(PRODUCT_SHIPPING["bartek-bartek-12-vinyl"].weight).toBe(0.194)
+    expect(PRODUCT_SHIPPING["beach-ep-cassette"].weight).toBe(0.08)
+  })
+
   it("stores HS codes for the catalog", () => {
     expect(PRODUCT_SHIPPING["bartek-t-shirt"].hs_code).toBe("610910")
     expect(PRODUCT_SHIPPING["bartek-t-shirt-copy"].hs_code).toBe("610910")
@@ -180,10 +188,15 @@ describe("PRODUCT_SHIPPING", () => {
 })
 
 describe("cartWeightGrams", () => {
-  it("sums catalog weights", () => {
+  it("sums catalog weights in grams for shipping rules", () => {
     expect(
       cartWeightGrams([item("bartek-t-shirt"), item("bartek-lighter", 2)])
     ).toBe(206)
+  })
+
+  it("reads kilogram catalog weights and legacy gram weights", () => {
+    expect(catalogWeightKg(0.015)).toBe(0.015)
+    expect(catalogWeightKg(15)).toBe(0.015)
   })
 })
 

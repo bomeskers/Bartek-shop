@@ -10,41 +10,70 @@ export const PRODUCT_SHIPPING: Record<
   }
 > = {
   "bartek-lighter": {
-    weight: 15,
+    weight: 0.015,
     origin_country: "nl",
     hs_code: "961310",
     pack_type: "mailbox",
   },
   "bartek-t-shirt": {
-    weight: 176,
+    weight: 0.176,
     origin_country: "nl",
     hs_code: "610910",
     pack_type: "mailbox",
   },
   "bartek-t-shirt-copy": {
-    weight: 176,
+    weight: 0.176,
     origin_country: "nl",
     hs_code: "610910",
     pack_type: "mailbox",
   },
   "bartek-bartek-12-vinyl": {
-    weight: 194,
+    weight: 0.194,
     origin_country: "nl",
     hs_code: "852380",
     pack_type: "parcel",
   },
   "bartek-sunken-eyes-summertime-7-vinyl": {
-    weight: 80,
+    weight: 0.08,
     origin_country: "nl",
     hs_code: "852380",
     pack_type: "mailbox",
   },
   "beach-ep-cassette": {
-    weight: 80,
+    weight: 0.08,
     origin_country: "nl",
     hs_code: "852329",
     pack_type: "mailbox",
   },
+}
+
+const GRAMS_PER_KG = 1000
+
+const numericWeightValue = (value: number | string | null | undefined) => {
+  if (value == null || value === "") {
+    return null
+  }
+  const amount = Number(value)
+  return Number.isFinite(amount) ? amount : null
+}
+
+// Catalog weights are kilograms. Values of 1 or more are legacy gram weights.
+export const catalogWeightKg = (
+  weight: number | string | null | undefined
+) => {
+  const amount = numericWeightValue(weight)
+  if (amount == null || amount <= 0) {
+    return null
+  }
+  const kg = amount >= 1 ? amount / GRAMS_PER_KG : amount
+  return Math.round(kg * GRAMS_PER_KG) / GRAMS_PER_KG
+}
+
+export const catalogWeightGrams = (
+  weight: number | string | null | undefined
+) => {
+  const kg = catalogWeightKg(weight)
+  return kg == null ? 0 : Math.round(kg * GRAMS_PER_KG)
 }
 
 export const STOCK_LOCATION_ADDRESS = {
@@ -98,26 +127,30 @@ const itemHandle = (item: PackItem) =>
   item.variant?.product?.handle ??
   null
 
-const itemWeight = (item: PackItem) => {
+const itemWeightKg = (item: PackItem) => {
   const handle = itemHandle(item)
   if (handle && PRODUCT_SHIPPING[handle]) {
     return PRODUCT_SHIPPING[handle].weight
   }
   return (
-    item.variant?.weight ??
-    item.product?.weight ??
-    item.variant?.product?.weight ??
-    0
+    catalogWeightKg(
+      item.variant?.weight ??
+        item.product?.weight ??
+        item.variant?.product?.weight
+    ) ?? 0
   )
 }
 
 const itemQuantity = (item: PackItem) => Math.max(0, Number(item.quantity ?? 0))
 
-export const cartWeightGrams = (items: PackItem[] | null | undefined) =>
+export const cartWeightKg = (items: PackItem[] | null | undefined) =>
   (items ?? []).reduce(
-    (total, item) => total + itemWeight(item) * itemQuantity(item),
+    (total, item) => total + itemWeightKg(item) * itemQuantity(item),
     0
   )
+
+export const cartWeightGrams = (items: PackItem[] | null | undefined) =>
+  Math.round(cartWeightKg(items) * GRAMS_PER_KG)
 
 export const effectivePackType = (
   items: PackItem[] | null | undefined,
