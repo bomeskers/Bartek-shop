@@ -36,7 +36,11 @@ type Player = {
   toggle: (release: Release, index: number) => void
   seek: (time: number) => void
   stop: () => void
+  resume: () => void
 }
+
+const homepageVideoPresent = () =>
+  typeof document !== "undefined" && document.querySelector("video") !== null
 
 const PlayerContext = createContext<Player | null>(null)
 
@@ -48,8 +52,34 @@ export function usePlayer() {
 
 export function PlayerProvider({ children }: { children: ReactNode }) {
   const audio = useRef<HTMLAudioElement>(null)
+  const wantPlay = useRef(false)
   const [current, setCurrent] = useState<Selection | null>(null)
   const [status, setStatus] = useState<Playback>("paused")
+
+  function resume() {
+    const element = audio.current
+    if (
+      !wantPlay.current ||
+      !element ||
+      !element.paused ||
+      element.ended ||
+      element.error ||
+      !element.getAttribute("src")
+    ) {
+      return
+    }
+
+    void element.play().catch((error: DOMException) => {
+      if (
+        error.name !== "AbortError" &&
+        wantPlay.current &&
+        element.paused &&
+        !element.error
+      ) {
+        setStatus("paused")
+      }
+    })
+  }
 
   function play(release: Release, index: number) {
     const element = audio.current
@@ -59,6 +89,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     if (element.getAttribute("src") !== track.src || element.error) {
       element.src = track.src
     }
+    wantPlay.current = true
     setCurrent({ release, index })
     setStatus("loading")
     trackMusic("music_play", release, index)
@@ -82,6 +113,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       current?.release.slug === release.slug &&
       current.index === index
     ) {
+      wantPlay.current = false
       element.pause()
       trackMusic("music_pause", release, index)
     } else {
@@ -95,6 +127,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   function stop() {
     const element = audio.current
+    wantPlay.current = false
     if (element) {
       element.pause()
       element.removeAttribute("src")
@@ -112,12 +145,15 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       (track, i) => i > index && track.available
     )
     if (next !== -1) play(release, next)
-    else setStatus("paused")
+    else {
+      wantPlay.current = false
+      setStatus("paused")
+    }
   }
 
   return (
     <PlayerContext.Provider
-      value={{ audio, current, status, toggle, seek, stop }}
+      value={{ audio, current, status, toggle, seek, stop, resume }}
     >
       <audio
         ref={audio}
@@ -129,7 +165,19 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           if (!currentTarget.paused) setStatus("loading")
         }}
         onPause={({ currentTarget }) => {
-          if (currentTarget.paused && !currentTarget.error) setStatus("paused")
+          if (!currentTarget.paused || currentTarget.error) return
+          // The homepage loop can interrupt playback when it starts. Keep
+          // going unless the listener paused or stopped the track.
+          if (
+            wantPlay.current &&
+            !currentTarget.ended &&
+            currentTarget.getAttribute("src") &&
+            homepageVideoPresent()
+          ) {
+            resume()
+            return
+          }
+          setStatus("paused")
         }}
         onError={({ currentTarget }) => {
           if (currentTarget.error) setStatus("error")

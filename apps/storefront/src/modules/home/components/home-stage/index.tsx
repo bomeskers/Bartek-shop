@@ -2,6 +2,7 @@
 
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import SiteMenu from "@modules/layout/components/site-menu"
+import { usePlayer } from "@modules/music/player-context"
 import { useEffect, useRef } from "react"
 
 const LANDSCAPE_SRC = "/media/site/home-loop.mp4"
@@ -19,6 +20,9 @@ const prepare = (video: HTMLVideoElement) => {
 
 const HomeStage = () => {
   const videoRef = useRef<HTMLVideoElement>(null)
+  const { resume } = usePlayer()
+  const resumeRef = useRef(resume)
+  resumeRef.current = resume
 
   useEffect(() => {
     const video = videoRef.current
@@ -34,7 +38,10 @@ const HomeStage = () => {
       }
 
       prepare(video)
-      void video.play().catch(() => undefined)
+      void video
+        .play()
+        .catch(() => undefined)
+        .finally(() => resumeRef.current())
     }
 
     const syncSource = () => {
@@ -48,10 +55,13 @@ const HomeStage = () => {
       play()
     }
 
+    const keepMusic = () => resumeRef.current()
+
     play()
     video.addEventListener("loadedmetadata", play)
     video.addEventListener("loadeddata", play)
     video.addEventListener("canplay", play)
+    video.addEventListener("playing", keepMusic)
     query.addEventListener("change", syncSource)
     document.addEventListener("visibilitychange", play)
     window.addEventListener("pageshow", play)
@@ -60,6 +70,7 @@ const HomeStage = () => {
       video.removeEventListener("loadedmetadata", play)
       video.removeEventListener("loadeddata", play)
       video.removeEventListener("canplay", play)
+      video.removeEventListener("playing", keepMusic)
       query.removeEventListener("change", syncSource)
       document.removeEventListener("visibilitychange", play)
       window.removeEventListener("pageshow", play)
