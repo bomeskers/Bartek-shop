@@ -96,6 +96,41 @@ describe("sendcloud labels", () => {
     })
   })
 
+  it("skips a failed announcement and keeps the labelled parcel", () => {
+    expect(
+      parcelFromShipmentPayload({
+        data: [
+          {
+            carrier: { name: "PostNL" },
+            parcels: [
+              {
+                id: 769766640,
+                tracking_number: "",
+                status: { code: "ANNOUNCEMENT_FAILED", message: "Announcement failed" },
+              },
+            ],
+          },
+          {
+            carrier: { name: "PostNL" },
+            parcels: [
+              {
+                id: 769840750,
+                tracking_number: "CX923186855NL",
+                tracking_url: "https://tracking.example/CX923186855NL",
+                status: { code: "READY_TO_SEND", message: "Ready to send" },
+              },
+            ],
+          },
+        ],
+      })
+    ).toEqual({
+      parcel_id: "769840750",
+      tracking_number: "CX923186855NL",
+      tracking_url: "https://tracking.example/CX923186855NL",
+      carrier: "PostNL",
+    })
+  })
+
   it("decodes a base64 label file", () => {
     expect(decodeLabelFile(Buffer.from("%PDF").toString("base64")).toString()).toBe(
       "%PDF"

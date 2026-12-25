@@ -213,6 +213,71 @@ export const sendcloudShipmentStatusName = (statusId?: number | null) => {
   return STATUS_NAMES[statusId] || `status_${statusId}`
 }
 
+const PLUGIN_SHIPMENT_STATUSES = new Set([
+  "created",
+  "pending",
+  "announced",
+  "en_route_to_sorting_center",
+  "delivered_at_sorting_center",
+  "sorted",
+  "en_route",
+  "delivered",
+  "exception",
+  "unknown",
+])
+
+const PLUGIN_STATUS_BY_NAME: Record<string, string> = {
+  created: "created",
+  pending: "pending",
+  announced: "announced",
+  ready_to_send: "announced",
+  announced_not_collected: "announced",
+  being_announced: "pending",
+  no_label: "pending",
+  announcement_failed: "exception",
+  cancelled: "exception",
+  error_collecting: "exception",
+  delivery_attempt_failed: "exception",
+  unable_to_deliver: "exception",
+  en_route_to_sorting_center: "en_route_to_sorting_center",
+  delivered_at_sorting_center: "delivered_at_sorting_center",
+  sorted: "sorted",
+  not_sorted: "sorted",
+  being_sorted: "sorted",
+  en_route: "en_route",
+  parcel_en_route: "en_route",
+  driver_en_route: "en_route",
+  shipment_picked_up_by_driver: "en_route",
+  delivery_delayed: "en_route",
+  awaiting_customer_pickup: "en_route",
+  delivered: "delivered",
+  shipment_collected_by_customer: "delivered",
+  unknown: "unknown",
+}
+
+export const pluginShipmentStatus = (status?: string | null) => {
+  if (!status) {
+    return "unknown"
+  }
+  if (PLUGIN_SHIPMENT_STATUSES.has(status)) {
+    return status
+  }
+  return PLUGIN_STATUS_BY_NAME[status] || "unknown"
+}
+
+export const activeSendcloudFulfillment = <
+  T extends {
+    provider_id?: string | null
+    canceled_at?: string | Date | null
+  },
+>(
+  fulfillments?: Array<T | null> | null
+) =>
+  (fulfillments ?? []).find(
+    (item) =>
+      item?.provider_id === SENDCLOUD_PROVIDER_ID && !item.canceled_at
+  ) ?? null
+
 export const extractTracking = (payload: unknown): TrackingInfo => {
   const root = asRecord(payload) ?? {}
   const parcel = parcelFromPayload(payload)
@@ -428,19 +493,14 @@ const persistFulfillmentTracking = async (
       "fulfillments.id",
       "fulfillments.provider_id",
       "fulfillments.data",
+      "fulfillments.canceled_at",
       "fulfillments.labels.tracking_number",
       "fulfillments.labels.tracking_url",
     ],
     filters: { id: orderId },
   })
   const order = orders[0]
-  const fulfillments = (order?.fulfillments ?? []).filter(
-    (item): item is NonNullable<typeof item> => !!item?.id
-  )
-  const fulfillment =
-    fulfillments.find(
-      (item) => item.provider_id === SENDCLOUD_PROVIDER_ID
-    ) ?? fulfillments[0]
+  const fulfillment = activeSendcloudFulfillment(order?.fulfillments)
   if (!fulfillment?.id) {
     return order
   }
@@ -517,10 +577,10 @@ const sendcloudFulfillmentForOrder = async (
     filters: { id: orderId },
   })
   const order = orders[0]
-  const fulfillment = (order?.fulfillments ?? []).find(
-    (item) => !!item?.id && item.provider_id === SENDCLOUD_PROVIDER_ID
+  const fulfillment = activeSendcloudFulfillment(
+    order?.fulfillments as Array<OrderFulfillment | null> | undefined
   )
-  return (fulfillment as OrderFulfillment | undefined) ?? null
+  return fulfillment
 }
 
 const shipmentLabels = (tracking: TrackingInfo) => {
@@ -635,7 +695,7 @@ export const applyShipmentTracking = async (
   status = "announced"
 ) => {
   const sendcloud = container.resolve("sendcloud") as SendcloudShipmentService
-  const update = shipmentStatusUpdate(shipment.id, status, {
+  const update = shipmentStatusUpdate(shipment.id, pluginShipmentStatus(status), {
     tracking_number: tracking.tracking_number ?? shipment.tracking_number,
     tracking_url: tracking.tracking_url ?? shipment.tracking_url,
     carrier: tracking.carrier ?? shipment.carrier,
@@ -644,7 +704,11 @@ export const applyShipmentTracking = async (
   if (sendcloud.updateSendCloudShipments) {
     await sendcloud.updateSendCloudShipments(update)
   } else {
-    await sendcloud.updateShipmentStatus(shipment.id, status, update)
+    await sendcloud.updateShipmentStatus(
+      shipment.id,
+      pluginShipmentStatus(status),
+      update
+    )
   }
 
   await persistFulfillmentTracking(container, shipment.order_id, tracking)

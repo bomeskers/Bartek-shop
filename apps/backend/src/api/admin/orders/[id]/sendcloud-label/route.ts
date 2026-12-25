@@ -4,7 +4,7 @@ import type {
 } from "@medusajs/framework/http"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { printSendcloudLabelWorkflow } from "../../../../../workflows/print-sendcloud-label"
-import { SENDCLOUD_PROVIDER_ID } from "../../../../../lib/sendcloud-labels"
+import { activeSendcloudFulfillment } from "../../../../../lib/sendcloud-tracking"
 
 type SendcloudShipmentService = {
   getShipmentByOrderId: (orderId: string) => Promise<
@@ -48,6 +48,7 @@ export async function GET(
       "id",
       "fulfillments.id",
       "fulfillments.provider_id",
+      "fulfillments.canceled_at",
       "fulfillments.data",
       "fulfillments.labels.tracking_number",
       "fulfillments.labels.tracking_url",
@@ -60,9 +61,7 @@ export async function GET(
     return
   }
 
-  const fulfillment = (order.fulfillments ?? []).find(
-    (item) => item?.provider_id === SENDCLOUD_PROVIDER_ID
-  )
+  const fulfillment = activeSendcloudFulfillment(order.fulfillments)
 
   let trackingNumber =
     fulfillment?.labels?.[0]?.tracking_number ??

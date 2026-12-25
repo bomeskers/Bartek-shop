@@ -12,7 +12,10 @@ import {
   Modules,
 } from "@medusajs/framework/utils"
 import { useQueryGraphStep } from "@medusajs/medusa/core-flows"
-import { applyShipmentTracking } from "../lib/sendcloud-tracking"
+import {
+  activeSendcloudFulfillment,
+  applyShipmentTracking,
+} from "../lib/sendcloud-tracking"
 import {
   sendcloudCustomsPayload,
   sendcloudOrderPatchFromCustoms,
@@ -54,6 +57,7 @@ type OrderForLabel = CustomsOrder & {
   fulfillments?: Array<{
     id: string
     provider_id?: string | null
+    canceled_at?: string | Date | null
     data?: Record<string, unknown> | null
     labels?: Array<{
       tracking_number?: string | null
@@ -128,9 +132,7 @@ const persistLabelTracking = async (
 const printSendcloudLabelStep = createStep(
   "print-sendcloud-label",
   async (order: OrderForLabel, { container }) => {
-    const fulfillment = (order.fulfillments ?? []).find(
-      (item) => item?.provider_id === SENDCLOUD_PROVIDER_ID
-    )
+    const fulfillment = activeSendcloudFulfillment(order.fulfillments)
     if (!fulfillment) {
       throw new MedusaError(
         MedusaError.Types.NOT_ALLOWED,
@@ -288,6 +290,7 @@ export const printSendcloudLabelWorkflow = createWorkflow(
         "items.product.origin_country",
         "fulfillments.id",
         "fulfillments.provider_id",
+        "fulfillments.canceled_at",
         "fulfillments.data",
         "fulfillments.labels.tracking_number",
         "fulfillments.labels.tracking_url",

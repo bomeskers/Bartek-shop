@@ -296,23 +296,78 @@ export const createSendcloudLabel = async ({
   throw new MedusaError(MedusaError.Types.UNEXPECTED_STATE, lastError)
 }
 
+const FAILED_PARCEL_STATUSES = new Set([
+  "ANNOUNCEMENT_FAILED",
+  "CANCELLED",
+  "CANCELED",
+  "1002",
+  "2000",
+])
+
+const parcelStatusCode = (parcel: JsonRecord) => {
+  const status = asRecord(parcel.status)
+  return (
+    asString(status?.code) ||
+    asString(status?.id) ||
+    asString(parcel.status) ||
+    asString(parcel.status_id)
+  )
+}
+
+const parcelHasLabel = (parcel: JsonRecord) => {
+  if (asString(parcel.tracking_number)) {
+    return true
+  }
+  const documents = parcel.documents
+  if (Array.isArray(documents) && documents.length) {
+    return true
+  }
+  const label = asRecord(parcel.label)
+  return !!(label && (label.normal_printer || label.label_printer || label.file))
+}
+
+const announcedParcelFromShipment = (shipment: JsonRecord | null) => {
+  if (!shipment) {
+    return null
+  }
+  const parcels = Array.isArray(shipment.parcels) ? shipment.parcels : []
+  for (const item of parcels) {
+    const parcel = asRecord(item)
+    const parcelId = asString(parcel?.id)
+    if (!parcel || !parcelId) {
+      continue
+    }
+    const status = parcelStatusCode(parcel)
+    if (status && FAILED_PARCEL_STATUSES.has(status.toUpperCase())) {
+      continue
+    }
+    if (!parcelHasLabel(parcel)) {
+      continue
+    }
+    return {
+      parcel_id: parcelId,
+      tracking_number: asString(parcel.tracking_number),
+      tracking_url: asString(parcel.tracking_url),
+      carrier:
+        asString(asRecord(shipment.carrier)?.name) || asString(shipment.carrier),
+    }
+  }
+  return null
+}
+
 export const parcelFromShipmentPayload = (payload: unknown) => {
   const root = asRecord(payload) ?? {}
   const data = root.data
-  const shipment = Array.isArray(data) ? asRecord(data[0]) : asRecord(data) ?? root
-  const parcels = Array.isArray(shipment?.parcels) ? shipment.parcels : []
-  const parcel = asRecord(parcels[0])
-  const parcelId = asString(parcel?.id)
-  if (!parcel || !parcelId) {
-    return null
+  const shipments = Array.isArray(data)
+    ? data
+    : [asRecord(data) ?? root]
+  for (const item of shipments) {
+    const announced = announcedParcelFromShipment(asRecord(item))
+    if (announced) {
+      return announced
+    }
   }
-  return {
-    parcel_id: parcelId,
-    tracking_number: asString(parcel.tracking_number),
-    tracking_url: asString(parcel.tracking_url),
-    carrier:
-      asString(asRecord(shipment?.carrier)?.name) || asString(shipment?.carrier),
-  }
+  return null
 }
 
 export const findAnnouncedParcel = async ({

@@ -1,6 +1,8 @@
 import {
+  activeSendcloudFulfillment,
   extractParcelSnapshot,
   fulfillmentActionForSendcloudStatus,
+  pluginShipmentStatus,
   sendcloudShipmentStatusName,
 } from "../sendcloud-tracking"
 
@@ -62,5 +64,34 @@ describe("Sendcloud fulfillment status mapping", () => {
         },
       }).status_id
     ).toBeNull()
+  })
+
+  it("maps ready_to_send onto a plugin shipment status", () => {
+    expect(sendcloudShipmentStatusName(1000)).toBe("ready_to_send")
+    expect(pluginShipmentStatus("ready_to_send")).toBe("announced")
+    expect(pluginShipmentStatus("being_announced")).toBe("pending")
+    expect(pluginShipmentStatus("announcement_failed")).toBe("exception")
+    expect(pluginShipmentStatus("cancelled")).toBe("exception")
+  })
+
+  it("uses the active Sendcloud fulfillment", () => {
+    expect(
+      activeSendcloudFulfillment([
+        {
+          id: "ful_canceled",
+          provider_id: "sendcloud-fulfillment_sendcloud-fulfillment",
+          canceled_at: "2026-12-24T13:34:40.496Z",
+        },
+        {
+          id: "ful_active",
+          provider_id: "sendcloud-fulfillment_sendcloud-fulfillment",
+          canceled_at: null,
+        },
+      ])
+    ).toEqual({
+      id: "ful_active",
+      provider_id: "sendcloud-fulfillment_sendcloud-fulfillment",
+      canceled_at: null,
+    })
   })
 })
