@@ -154,11 +154,13 @@ export const shippingOptionMatchesLoadedCart = async (
   cart: LoadedCartPackSource | null | undefined,
   optionId: string
 ) => {
-  const packCart = await resolveCartPackSource(container, cart)
+  const [packCart, options] = await Promise.all([
+    resolveCartPackSource(container, cart),
+    loadShippingOptionPackData(container, [optionId]),
+  ])
   if (!packCart) {
     return false
   }
-  const options = await loadShippingOptionPackData(container, [optionId])
   return optionMatchesCart(
     options.get(optionId),
     packCart.items,

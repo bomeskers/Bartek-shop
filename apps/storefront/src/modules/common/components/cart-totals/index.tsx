@@ -14,9 +14,14 @@ type CartTotalsProps = {
     discount_total?: number | null
   }
   shippingLabel?: string
+  shippingPending?: boolean
 }
 
-const CartTotals: React.FC<CartTotalsProps> = ({ totals, shippingLabel }) => {
+const CartTotals: React.FC<CartTotalsProps> = ({
+  totals,
+  shippingLabel,
+  shippingPending,
+}) => {
   const {
     currency_code,
     total,
@@ -39,8 +44,10 @@ const CartTotals: React.FC<CartTotalsProps> = ({ totals, shippingLabel }) => {
         <div className="flex items-center justify-between">
           <span>Shipping</span>
           <span data-testid="cart-shipping" data-value={shipping_total || 0}>
-            {shippingLabel ??
-              convertToLocale({ amount: shipping_total ?? 0, currency_code })}
+            {shippingPending
+              ? "Updating..."
+              : shippingLabel ??
+                convertToLocale({ amount: shipping_total ?? 0, currency_code })}
           </span>
         </div>
         {!!discount_total && (
@@ -62,7 +69,9 @@ const CartTotals: React.FC<CartTotalsProps> = ({ totals, shippingLabel }) => {
         <div className="flex justify-between">
           <span className="flex gap-x-1 items-center ">Of which VAT</span>
           <span data-testid="cart-taxes" data-value={tax_total || 0}>
-            {convertToLocale({ amount: tax_total ?? 0, currency_code })}
+            {shippingPending
+              ? "..."
+              : convertToLocale({ amount: tax_total ?? 0, currency_code })}
           </span>
         </div>
       </div>
@@ -74,7 +83,9 @@ const CartTotals: React.FC<CartTotalsProps> = ({ totals, shippingLabel }) => {
           data-testid="cart-total"
           data-value={displayTotal || 0}
         >
-          {convertToLocale({ amount: displayTotal, currency_code })}
+          {shippingPending
+            ? "..."
+            : convertToLocale({ amount: displayTotal, currency_code })}
         </span>
       </div>
       <Divider />

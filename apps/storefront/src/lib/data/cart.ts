@@ -6,7 +6,7 @@ import medusaError from "@lib/util/medusa-error"
 import { NEWSLETTER_OPT_IN_KEY } from "@lib/util/newsletter"
 import {
   PICKUP_SHOW_METADATA_KEYS,
-  pickupShowMetadata,
+  pickupShowFromShow,
   type PickupShow,
 } from "@lib/util/pickup-at-show"
 import { DEFAULT_COUNTRY_CODE } from "@lib/util/site"
@@ -26,6 +26,7 @@ import { getLocale } from "./locale-actions"
 import { listCartShippingMethods } from "./fulfillment"
 import { listCartPaymentMethods } from "./payment"
 import { getDefaultRegion, getRegion } from "./regions"
+import { listShows } from "./shows"
 
 /**
  * Retrieves a cart by its ID. If no ID is provided, it will use the cart ID from the cookies.
@@ -180,33 +181,48 @@ export async function updateCart(data: HttpTypes.StoreUpdateCart) {
     .catch(medusaError)
 }
 
-export async function setPickupShow(show: PickupShow) {
+export async function setPickupShow(
+  option: string | PickupShow,
+  showId?: string | null
+) {
   const cartId = await getCartId()
+  if (!cartId) throw new Error("Missing cart for delivery")
 
-  if (!cartId) {
-    throw new Error("No existing cart found, please create one before updating")
+  // Older checkout tabs send a show and expect the updated cart back.
+  if (typeof option !== "string") {
+    const cart = await retrieveUiCart(cartId)
+    const methodId = cart?.shipping_methods?.at(-1)?.shipping_option_id
+    if (!cart || !methodId || !option?.id)
+      throw new Error("Invalid pickup selection")
+    const metadata = await savePickupShow(cartId, methodId, option.id)
+    return { ...cart, metadata: { ...cart.metadata, ...metadata } }
   }
 
-  const cart = await retrieveCart(cartId, "id,metadata")
-  if (!cart) {
-    throw new Error("Could not load the cart when saving the pickup show")
-  }
-
-  return savePickupShow(cart, show)
+  return savePickupShow(cartId, option, showId ?? null)
 }
 
 async function savePickupShow(
-  cart: HttpTypes.StoreCart,
-  show: PickupShow | null
+  cartId: string,
+  shippingOptionId: string,
+  showId: string | null
 ) {
-  const { cart: updatedCart } = await sdk.store.cart.update(
-    cart.id,
-    { metadata: { ...cart.metadata, ...pickupShowMetadata(show) } },
-    { fields: CHECKOUT_CART_FIELDS },
-    await getAuthHeaders()
-  )
+  const show = showId
+    ? (await listShows()).upcoming.find(({ id }) => id === showId)
+    : null
+  if (showId && !show) throw new Error("Show no longer available")
+
+  const { metadata } = await sdk.client.fetch<{
+    metadata: Record<string, string>
+  }>(`/store/carts/${cartId}/pickup-show`, {
+    method: "POST",
+    body: {
+      shipping_option_id: shippingOptionId,
+      show: show ? pickupShowFromShow(show) : null,
+    },
+    headers: await getAuthHeaders(),
+  })
   await markCartCachesStale()
-  return updatedCart
+  return metadata
 }
 
 export async function addToCart({
@@ -330,13 +346,16 @@ export async function deleteLineItem(lineId: string) {
     .catch(medusaError)
 }
 
-export async function setShippingMethod({
-  shippingMethodId,
-  pickup,
-}: {
-  shippingMethodId: string
-  pickup: boolean
-}) {
+export async function setShippingMethod(
+  selection: string | { shippingMethodId: string; pickup: boolean }
+) {
+  // An already-open checkout can still call this action with the old payload.
+  const shippingMethodId =
+    typeof selection === "string" ? selection : selection?.shippingMethodId
+  if (typeof shippingMethodId !== "string" || !shippingMethodId.trim()) {
+    throw new Error("Invalid delivery method. Please select a delivery option.")
+  }
+
   const cartId = await getCartId()
   if (!cartId) throw new Error("Missing cart for delivery")
 
@@ -349,10 +368,12 @@ export async function setShippingMethod({
     )
     .then(async ({ cart }: { cart: HttpTypes.StoreCart }) => {
       if (
-        !pickup &&
+        typeof selection !== "string" &&
+        !selection.pickup &&
         PICKUP_SHOW_METADATA_KEYS.some((key) => cart.metadata?.[key])
       ) {
-        return savePickupShow(cart, null)
+        const metadata = await savePickupShow(cartId, shippingMethodId, null)
+        return { ...cart, metadata: { ...cart.metadata, ...metadata } }
       }
       await markCartCachesStale()
       return cart

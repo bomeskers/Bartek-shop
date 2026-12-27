@@ -10,6 +10,7 @@ import { initiatePaymentSession } from "@lib/data/cart"
 import { getCheckoutSession } from "@lib/util/checkout-session"
 import {
   isPickupAtShowOption,
+  PICKUP_SHOW_METADATA_KEYS,
   pickupShowFromMetadata,
 } from "@lib/util/pickup-at-show"
 import type { Show } from "@lib/data/shows"
@@ -34,6 +35,7 @@ type CheckoutOptions = {
   shippingMethods: HttpTypes.StoreCartShippingOption[] | null
   paymentMethods: { id: string }[] | null
 }
+type DeliveryChoice = { methodId: string; showId?: string }
 type CartMutation = () => Promise<
   | HttpTypes.StoreCart
   | string
@@ -48,6 +50,10 @@ type CheckoutCartContextValue = {
   cart: HttpTypes.StoreCart
   updateCart: (mutation: CartMutation) => Promise<void>
   updatingCart: boolean
+  deliveryChoice: DeliveryChoice | null
+  chooseDelivery: (choice: DeliveryChoice) => void
+  shippingPending: boolean
+  deliveryPending: boolean
   deliveryConfirmed: boolean
   shippingMethods: HttpTypes.StoreCartShippingOption[] | null
   paymentMethods: { id: string }[]
@@ -87,6 +93,7 @@ export const CheckoutCartProvider = ({
   const shippingMethods = current ? current.shippingMethods : initialShipping
   const providers = current ? current.paymentMethods : initialPayment
   const [upcomingShows, setUpcomingShows] = useState<Show[] | null>(null)
+  const [draft, setDraft] = useState<DeliveryChoice | null>(null)
   const [updatingCart, setUpdatingCart] = useState(false)
   const [startingPayment, setStartingPayment] = useState(false)
   const [failedCart, setFailedCart] = useState<HttpTypes.StoreCart | null>(null)
@@ -134,6 +141,7 @@ export const CheckoutCartProvider = ({
         if (version !== revision.current)
           throw new Error("Cart changed. Please try again.")
         if ("cart" in updated) {
+          if ("paymentMethods" in updated) setDraft(null)
           setOptions({
             source: initialCart,
             shippingMethods: updated.shippingMethods,
@@ -157,15 +165,28 @@ export const CheckoutCartProvider = ({
   const shippingOption = shippingMethods?.find(
     (option) => option.id === cart.shipping_methods?.at(-1)?.shipping_option_id
   )
-  const deliveryConfirmed = Boolean(
-    shippingOption &&
+  const draftOption = shippingMethods?.find(({ id }) => id === draft?.methodId)
+  const deliveryChoice = draftOption ? draft : null
+  const selected = draftOption ?? shippingOption
+  const pickupSelected = isPickupAtShowOption(selected)
+  const shippingPending = Boolean(
+    deliveryChoice && deliveryChoice.methodId !== shippingOption?.id
+  )
+  const savedShowId = pickupShowFromMetadata(cart.metadata)?.id
+  const showId = deliveryChoice?.showId ?? savedShowId
+  const deliveryValid = Boolean(
+    selected &&
       cart.email &&
       cart.shipping_address?.address_1 &&
-      (!isPickupAtShowOption(shippingOption) ||
-        upcomingShows?.some(
-          (show) => show.id === pickupShowFromMetadata(cart.metadata)?.id
-        ))
+      (!pickupSelected || upcomingShows?.some((show) => show.id === showId))
   )
+  const deliveryConfirmed =
+    deliveryValid &&
+    !shippingPending &&
+    (pickupSelected
+      ? showId === savedShowId
+      : !PICKUP_SHOW_METADATA_KEYS.some((key) => cart.metadata?.[key]))
+  const deliveryPending = deliveryValid && !deliveryConfirmed
   const paymentMethods = (providers ?? []).filter(({ id }) => !isManual(id))
   const session = getCheckoutSession(cart)
   const activeSession = paymentMethods.some(
@@ -207,6 +228,10 @@ export const CheckoutCartProvider = ({
     cart,
     updateCart,
     updatingCart,
+    deliveryChoice,
+    chooseDelivery: setDraft,
+    shippingPending,
+    deliveryPending,
     deliveryConfirmed,
     shippingMethods,
     paymentMethods,

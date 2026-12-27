@@ -35,6 +35,7 @@ const Payment = () => {
     startPayment,
     startingPayment,
     paymentError,
+    deliveryPending,
     deliveryConfirmed,
     updatingCart,
   } = useCheckoutCart()
@@ -67,7 +68,7 @@ const Payment = () => {
     cart?.total === 0
   )
 
-  const paymentReady = (activeSession && deliveryConfirmed) || paidByGiftcard
+  const paymentReady = deliveryConfirmed && (activeSession || paidByGiftcard)
   const stripeSelected = isStripeLike(selectedPaymentMethod)
   const needsSession = activeSession?.provider_id !== selectedPaymentMethod
   const busy = startingPayment || updatingCart || isLoading
@@ -165,12 +166,16 @@ const Payment = () => {
           )}
       </div>
       <div>
-        <div className={isOpen ? "block" : "hidden"}>
-          {!deliveryConfirmed && !updatingCart && (
+        {isOpen &&
+          !deliveryConfirmed &&
+          (deliveryPending || updatingCart ? (
+            <p role="status">Confirming delivery and order total...</p>
+          ) : (
             <button type="button" onClick={() => goToStep("delivery")}>
               Confirm delivery to continue
             </button>
-          )}
+          ))}
+        <div className={isOpen && deliveryConfirmed ? "block" : "hidden"}>
           {!paidByGiftcard && !paymentMethods.length && (
             <button type="button" onClick={() => router.refresh()}>
               No payment methods available. Try again

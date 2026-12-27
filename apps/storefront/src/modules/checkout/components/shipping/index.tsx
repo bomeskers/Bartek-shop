@@ -17,7 +17,7 @@ import Divider from "@modules/common/components/divider"
 import MedusaRadio from "@modules/common/components/radio"
 import { Button, clx, Heading, Text } from "@modules/common/components/ui"
 import { useRouter, useSearchParams } from "next/navigation"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 
 const MONTHS = [
   "Jan",
@@ -58,11 +58,14 @@ const Shipping = () => {
     upcomingShows,
     updateCart,
     updatingCart,
+    deliveryChoice,
+    chooseDelivery,
+    shippingPending,
+    deliveryPending,
     deliveryConfirmed,
   } = useCheckoutCart()
-  const [pendingMethod, setPendingMethod] = useState<string | null>(null)
-  const [pendingShowId, setPendingShowId] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const [failedMethod, setFailedMethod] = useState<string | null>(null)
+  const submitted = useRef(false)
   const pickupOption = availableShippingMethods?.find((method) =>
     isPickupAtShowOption(method)
   )
@@ -70,16 +73,12 @@ const Shipping = () => {
     (method) => !isPickupAtShowOption(method)
   )
   const confirmedId = cart.shipping_methods?.at(-1)?.shipping_option_id
-  const shippingMethodId = pendingMethod ?? confirmedId ?? null
   const searchParams = useSearchParams()
   const router = useRouter()
-  const isOpen = searchParams.get("step") === "delivery"
+  const step = searchParams.get("step")
+  const isOpen = step === "delivery"
   const hasUpcomingShows = Boolean(upcomingShows?.length)
-  const pickupSelected = Boolean(
-    pickupOption && shippingMethodId === pickupOption.id
-  )
   const savedPickupShow = pickupShowFromMetadata(cart.metadata)
-  const selectedShowId = pendingShowId ?? savedPickupShow?.id
   const calculatedIds = shippingMethods
     ?.filter((option) => option.price_type === "calculated")
     .map((option) => option.id)
@@ -117,86 +116,109 @@ const Shipping = () => {
   const confirmed = availableShippingMethods?.find(
     (option) => option.id === confirmedId
   )
-  const canContinue =
-    deliveryConfirmed &&
-    !updatingCart &&
-    (pickupSelected ||
-      confirmed?.price_type !== "calculated" ||
-      hasPrice(confirmed.id))
-
-  const handleSubmit = () => {
-    const selected = availableShippingMethods?.find(
-      (method) => method.id === shippingMethodId
-    )
-    trackAddShippingInfo(cart, selected?.name)
-    goToStep("payment")
-  }
-
-  const handleSetShippingMethod = useCallback(
-    async (id: string) => {
-      setError(null)
-      setPendingMethod(id)
-      try {
-        await updateCart(() =>
-          setShippingMethod({
-            shippingMethodId: id,
-            pickup: id === pickupOption?.id,
-          })
-        )
-      } catch (err) {
-        setError(err instanceof Error ? err.message : "Could not save delivery")
-      } finally {
-        setPendingMethod(null)
-      }
-    },
-    [pickupOption?.id, updateCart]
-  )
-
-  const handleSelectShow = async (showId: string) => {
-    const show = upcomingShows?.find((candidate) => candidate.id === showId)
-    if (!show || showId === savedPickupShow?.id) {
-      return
-    }
-
-    setError(null)
-    setPendingShowId(show.id)
-
-    try {
-      await updateCart(() => setPickupShow(pickupShowFromShow(show)))
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not save the show")
-    } finally {
-      setPendingShowId(null)
-    }
-  }
-
-  useEffect(() => {
-    setError(null)
-  }, [isOpen])
-
   const defaultId = shippingMethods?.find(
     (option) => option.price_type === "flat" || hasPrice(option.id)
   )?.id
-  const appliedDefault = useRef<string | null>(null)
+  const shippingMethodId = deliveryChoice?.methodId ?? confirmed?.id ?? null
+  const selected = availableShippingMethods?.find(
+    (option) => option.id === shippingMethodId
+  )
+  const pickupSelected = Boolean(
+    pickupOption && shippingMethodId === pickupOption.id
+  )
+  const selectedShowId = deliveryChoice?.showId ?? savedPickupShow?.id
+  const selectedShow = upcomingShows?.find((show) => show.id === selectedShowId)
+  const canContinue = Boolean(
+    selected &&
+      (deliveryPending || deliveryConfirmed) &&
+      (pickupSelected ||
+        selected.price_type !== "calculated" ||
+        hasPrice(selected.id))
+  )
+  const failed = Boolean(failedMethod && failedMethod === shippingMethodId)
+
+  const select = (methodId: string, showId = selectedShowId) => {
+    setFailedMethod(null)
+    chooseDelivery({ methodId, showId })
+  }
+
+  const handleSubmit = () => {
+    if (!canContinue || !shippingMethodId) return
+    select(shippingMethodId)
+    submitted.current = true
+    goToStep("payment")
+  }
+
   useEffect(() => {
-    if (!isOpen || confirmed) {
-      appliedDefault.current = null
-      return
+    if (isOpen && !shippingMethodId && defaultId) {
+      chooseDelivery({ methodId: defaultId })
     }
-    if (!defaultId || updatingCart || appliedDefault.current === quoteKey)
+  }, [chooseDelivery, defaultId, isOpen, shippingMethodId])
+
+  // Keep just the latest choice while Medusa confirms the previous method.
+  // Browsing shows never starts or restarts a shipping request.
+  const showToSave =
+    step === "payment" && pickupSelected ? selectedShow?.id : null
+  const needsMetadata =
+    !shippingPending &&
+    deliveryPending &&
+    (!pickupSelected || Boolean(showToSave))
+  useEffect(() => {
+    if (
+      (!isOpen && step !== "payment") ||
+      failed ||
+      updatingCart ||
+      !shippingMethodId ||
+      (!shippingPending && !needsMetadata) ||
+      !cart.email ||
+      !cart.shipping_address?.address_1
+    )
       return
-    appliedDefault.current = quoteKey
-    void handleSetShippingMethod(defaultId)
+
+    const timer = window.setTimeout(
+      () => {
+        void updateCart(async () => {
+          if (shippingPending) return setShippingMethod(shippingMethodId)
+          const metadata = await setPickupShow(
+            shippingMethodId,
+            showToSave ?? null
+          )
+          return { ...cart, metadata: { ...cart.metadata, ...metadata } }
+        }).catch(() => setFailedMethod(shippingMethodId))
+      },
+      isOpen && shippingPending ? (confirmedId ? 150 : 400) : 0
+    )
+
+    return () => window.clearTimeout(timer)
   }, [
-    confirmed,
-    defaultId,
-    handleSetShippingMethod,
+    cart,
+    confirmedId,
+    failed,
     isOpen,
-    quoteKey,
+    needsMetadata,
+    shippingMethodId,
+    shippingPending,
+    showToSave,
+    step,
+    updateCart,
     updatingCart,
   ])
 
-  const collapsedShow = pickupSelected ? savedPickupShow : null
+  useEffect(() => {
+    if (step !== "payment") {
+      submitted.current = false
+    } else if (failed) {
+      const url = new URL(window.location.href)
+      url.searchParams.set("step", "delivery")
+      window.history.replaceState(null, "", url)
+    } else if (submitted.current && deliveryConfirmed && !updatingCart) {
+      submitted.current = false
+      trackAddShippingInfo(cart, selected?.name)
+    }
+  }, [cart, deliveryConfirmed, failed, selected?.name, step, updatingCart])
+
+  const collapsedShow =
+    pickupSelected && selectedShow ? pickupShowFromShow(selectedShow) : null
 
   return (
     <div className="bg-white">
@@ -213,9 +235,7 @@ const Shipping = () => {
           )}
         >
           Delivery
-          {!isOpen && (cart.shipping_methods?.length ?? 0) > 0 && (
-            <CheckCircleSolid color="#e23b16" />
-          )}
+          {!isOpen && deliveryConfirmed && <CheckCircleSolid color="#e23b16" />}
         </Heading>
         {!isOpen &&
           cart?.shipping_address &&
@@ -246,13 +266,8 @@ const Shipping = () => {
             <div data-testid="delivery-options-container">
               <div className="pb-8 md:pt-0 pt-2">
                 <RadioGroup
-                  disabled={updatingCart}
                   value={shippingMethodId}
-                  onChange={(v) => {
-                    if (v && v !== confirmedId) {
-                      return handleSetShippingMethod(v)
-                    }
-                  }}
+                  onChange={(id) => id && select(id)}
                 >
                   {shippingMethods?.map((option) => {
                     const isDisabled =
@@ -367,13 +382,10 @@ const Shipping = () => {
               <div data-testid="pickup-show-options-container">
                 <div className="pb-8 md:pt-0 pt-2">
                   <RadioGroup
-                    disabled={updatingCart}
                     value={selectedShowId ?? ""}
-                    onChange={(value) => {
-                      if (value) {
-                        return handleSelectShow(value)
-                      }
-                    }}
+                    onChange={(id) =>
+                      shippingMethodId && select(shippingMethodId, id)
+                    }
                   >
                     {upcomingShows.map((show) => {
                       const name = show.title || show.venueName || "Show"
@@ -421,14 +433,15 @@ const Shipping = () => {
 
           <div>
             <ErrorMessage
-              error={error}
+              error={
+                failed ? "Could not save delivery. Please try again." : null
+              }
               data-testid="delivery-option-error-message"
             />
             <Button
               size="large"
               className="mt"
               onClick={handleSubmit}
-              isLoading={Boolean(pendingMethod || pendingShowId)}
               disabled={!canContinue}
               data-testid="submit-delivery-option-button"
             >
@@ -439,19 +452,27 @@ const Shipping = () => {
       ) : (
         <div>
           <div className="text-small-regular">
-            {cart && (cart.shipping_methods?.length ?? 0) > 0 && (
-              <div className="flex flex-col w-1/3">
+            {selected && (
+              <div className="flex flex-col">
                 <Text className="txt-medium-plus text-ui-fg-base mb-1">
                   Method
                 </Text>
                 <Text className="txt-medium text-ui-fg-subtle">
-                  {cart.shipping_methods!.at(-1)!.name}{" "}
-                  {convertToLocale({
-                    amount:
-                      cart.shipping_methods!.at(-1)!.total ??
-                      cart.shipping_methods!.at(-1)!.amount!,
-                    currency_code: cart?.currency_code,
-                  })}
+                  {selected.name}{" "}
+                  <span
+                    className={clx("inline-block", {
+                      invisible: shippingPending,
+                    })}
+                  >
+                    {convertToLocale({
+                      amount: shippingPending
+                        ? selected.amount ?? prices?.[selected.id] ?? 0
+                        : cart.shipping_methods?.at(-1)?.total ??
+                          cart.shipping_methods?.at(-1)?.amount ??
+                          0,
+                      currency_code: cart?.currency_code,
+                    })}
+                  </span>
                 </Text>
                 {collapsedShow ? (
                   <Text className="txt-medium text-ui-fg-subtle mt-1">

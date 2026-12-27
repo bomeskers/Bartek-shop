@@ -1695,9 +1695,20 @@ html:has(.commerce-page) body {
   box-shadow: none;
 }
 
-.commerce-page .rounded-rounded.border:hover,
+.commerce-page [role="radio"] {
+  touch-action: manipulation;
+}
+
+@media (hover: hover) {
+  .commerce-page .rounded-rounded.border:hover,
+  .commerce-page .rounded-md.border:hover {
+    border-color: var(--ink);
+    box-shadow: none;
+  }
+}
+
 .commerce-page .rounded-rounded.border-ui-border-interactive,
-.commerce-page .rounded-md.border:hover {
+.commerce-page [role="radio"]:focus-visible {
   border-color: var(--ink);
   box-shadow: none;
 }

@@ -10,7 +10,7 @@ import CartTotals from "@modules/common/components/cart-totals"
 import Divider from "@modules/common/components/divider"
 
 const CheckoutSummary = () => {
-  const { cart, updateCart, updatingCart } = useCheckoutCart()
+  const { cart, updateCart, updatingCart, shippingPending } = useCheckoutCart()
 
   return (
     <div className="checkout-summary flex flex-col gap-y-4">
@@ -22,7 +22,7 @@ const CheckoutSummary = () => {
           In your Cart
         </Heading>
         <Divider />
-        <CartTotals totals={cart} />
+        <CartTotals totals={cart} shippingPending={shippingPending} />
         <ItemsPreviewTemplate cart={cart} />
         <fieldset className="my-6" disabled={updatingCart}>
           <DiscountCode
