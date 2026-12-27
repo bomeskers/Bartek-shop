@@ -309,6 +309,16 @@ html.menu-open .header-tools__cart:hover {
 }
 
 
+.home-stage-video::-webkit-media-controls,
+.home-stage-video::-webkit-media-controls-enclosure,
+.home-stage-video::-webkit-media-controls-start-playback-button,
+.home-stage-video::-webkit-media-controls-overlay-play-button {
+  display: none !important;
+  -webkit-appearance: none;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .home-mark-slot {
   position: absolute;
   top: 50%;

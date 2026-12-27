@@ -105,6 +105,13 @@ export default function RootLayout(props: { children: React.ReactNode }) {
           </main>
           <MusicControls />
         </PlayerProvider>
+        <script
+          id="home-stage-video-boot"
+          dangerouslySetInnerHTML={{
+            __html:
+              '(function(){var v=document.getElementById("home-stage-video");if(!v)return;v.muted=true;v.defaultMuted=true;v.playsInline=true;var play=function(){if(document.visibilityState==="hidden")return;v.muted=true;var p=v.play();if(p&&p.catch)p.catch(function(){})};play();v.addEventListener("loadeddata",play);v.addEventListener("canplay",play);})();',
+          }}
+        />
       </body>
     </html>
   )
