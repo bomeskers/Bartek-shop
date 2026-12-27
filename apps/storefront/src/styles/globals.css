@@ -1313,6 +1313,11 @@ html:has(.commerce-page) body {
     position: static;
   }
 
+  #checkout-delivery,
+  #checkout-payment {
+    scroll-margin-top: calc(max(13vh, 5rem) + 1.75rem);
+  }
+
   .commerce-cart table,
   .commerce-cart tbody {
     display: block;

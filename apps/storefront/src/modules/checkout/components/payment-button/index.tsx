@@ -9,6 +9,7 @@ import React, { useState } from "react"
 import ErrorMessage from "../error-message"
 import { getPaymentErrorMessage } from "@lib/util/payment-error"
 import AdyenPaymentButton from "./adyen-payment-button"
+import { useCheckoutCart } from "../checkout-cart"
 
 type PaymentButtonProps = {
   cart: HttpTypes.StoreCart
@@ -26,7 +27,7 @@ const PaymentButton: React.FC<PaymentButtonProps> = ({
     !cart.email ||
     (cart.shipping_methods?.length ?? 0) < 1
 
-  const paymentSession = cart.payment_collection?.payment_sessions?.[0]
+  const { activeSession: paymentSession } = useCheckoutCart()
 
   switch (true) {
     case isStripeLike(paymentSession?.provider_id):

@@ -18,12 +18,13 @@ const CheckoutClient = ({
   cart: HttpTypes.StoreCart
   customer: HttpTypes.StoreCustomer | null
   countries: { iso_2?: string | null; display_name?: string | null }[]
-  shippingMethods: HttpTypes.StoreCartShippingOption[]
-  paymentMethods: { id: string }[]
-  upcomingShows: Show[]
+  shippingMethods: HttpTypes.StoreCartShippingOption[] | null
+  paymentMethods: { id: string }[] | null
+  upcomingShows: Promise<Show[]>
 }) => {
   return (
     <CheckoutCartProvider
+      key={`${cart.id}:${cart.region_id}`}
       cart={cart}
       shippingMethods={shippingMethods}
       paymentMethods={paymentMethods}

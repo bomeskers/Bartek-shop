@@ -7,9 +7,10 @@ import { HttpTypes } from "@medusajs/types"
 import Divider from "@modules/common/components/divider"
 import { Heading, Text } from "@modules/common/components/ui"
 import Spinner from "@modules/common/icons/spinner"
-import { usePathname, useRouter, useSearchParams } from "next/navigation"
+import { useSearchParams } from "next/navigation"
 import { useActionState } from "react"
 import BillingAddress from "../billing_address"
+import { goToStep, useCheckoutCart } from "../checkout-cart"
 import ErrorMessage from "../error-message"
 import ShippingAddress from "../shipping-address"
 import { SubmitButton } from "../submit-button"
@@ -24,8 +25,7 @@ const Addresses = ({
   countries: { iso_2?: string | null; display_name?: string | null }[]
 }) => {
   const searchParams = useSearchParams()
-  const router = useRouter()
-  const pathname = usePathname()
+  const { updateCart, updatingCart } = useCheckoutCart()
 
   const isOpen = searchParams.get("step") === "address"
 
@@ -35,11 +35,18 @@ const Addresses = ({
       : true
   )
 
-  const handleEdit = () => {
-    router.push(pathname + "?step=address")
-  }
-
-  const [message, formAction] = useActionState(setAddresses, null)
+  const [message, formAction] = useActionState(
+    async (_previous: string | null, data: FormData) => {
+      try {
+        await updateCart(() => setAddresses(data))
+        goToStep("delivery")
+        return null
+      } catch (error) {
+        return error instanceof Error ? error.message : "Could not save address"
+      }
+    },
+    null
+  )
 
   return (
     <div className="bg-white">
@@ -54,7 +61,8 @@ const Addresses = ({
         {!isOpen && cart?.shipping_address && (
           <Text>
             <button
-              onClick={handleEdit}
+              disabled={updatingCart}
+              onClick={() => goToStep("address")}
               className="text-ui-fg-interactive hover:text-ui-fg-interactive-hover"
               data-testid="edit-address-button"
             >

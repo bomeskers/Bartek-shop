@@ -1,6 +1,7 @@
 "use client"
 
 import { Heading } from "@modules/common/components/ui"
+import { applyCheckoutPromotions } from "@lib/data/cart"
 
 import ItemsPreviewTemplate from "@modules/cart/templates/preview"
 import { useCheckoutCart } from "@modules/checkout/components/checkout-cart"
@@ -9,7 +10,7 @@ import CartTotals from "@modules/common/components/cart-totals"
 import Divider from "@modules/common/components/divider"
 
 const CheckoutSummary = () => {
-  const { cart } = useCheckoutCart()
+  const { cart, updateCart, updatingCart } = useCheckoutCart()
 
   return (
     <div className="checkout-summary flex flex-col gap-y-4">
@@ -23,9 +24,14 @@ const CheckoutSummary = () => {
         <Divider />
         <CartTotals totals={cart} />
         <ItemsPreviewTemplate cart={cart} />
-        <div className="my-6">
-          <DiscountCode cart={cart} />
-        </div>
+        <fieldset className="my-6" disabled={updatingCart}>
+          <DiscountCode
+            cart={cart}
+            onApply={(codes) =>
+              updateCart(() => applyCheckoutPromotions(codes))
+            }
+          />
+        </fieldset>
       </div>
     </div>
   )

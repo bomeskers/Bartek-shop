@@ -1,16 +1,16 @@
 "use server"
 
 import { sdk } from "@lib/config"
-import { isManual, isStripeLike } from "@lib/constants"
+import { getCheckoutSession } from "@lib/util/checkout-session"
 import medusaError from "@lib/util/medusa-error"
 import { NEWSLETTER_OPT_IN_KEY } from "@lib/util/newsletter"
 import {
+  PICKUP_SHOW_METADATA_KEYS,
   pickupShowMetadata,
   type PickupShow,
 } from "@lib/util/pickup-at-show"
 import { DEFAULT_COUNTRY_CODE } from "@lib/util/site"
 import { HttpTypes } from "@medusajs/types"
-import { listCartPaymentMethods } from "./payment"
 import { revalidateTag } from "next/cache"
 import { redirect } from "next/navigation"
 import { cache } from "react"
@@ -23,6 +23,8 @@ import {
   setCartId,
 } from "./cookies"
 import { getLocale } from "./locale-actions"
+import { listCartShippingMethods } from "./fulfillment"
+import { listCartPaymentMethods } from "./payment"
 import { getDefaultRegion, getRegion } from "./regions"
 
 /**
@@ -178,7 +180,7 @@ export async function updateCart(data: HttpTypes.StoreUpdateCart) {
     .catch(medusaError)
 }
 
-export async function setPickupShow(show: PickupShow | null) {
+export async function setPickupShow(show: PickupShow) {
   const cartId = await getCartId()
 
   if (!cartId) {
@@ -190,27 +192,21 @@ export async function setPickupShow(show: PickupShow | null) {
     throw new Error("Could not load the cart when saving the pickup show")
   }
 
-  const headers = {
-    ...(await getAuthHeaders()),
-  }
+  return savePickupShow(cart, show)
+}
 
-  return sdk.store.cart
-    .update(
-      cartId,
-      {
-        metadata: {
-          ...(cart.metadata ?? {}),
-          ...pickupShowMetadata(show),
-        },
-      },
-      { fields: CHECKOUT_CART_FIELDS },
-      headers
-    )
-    .then(async ({ cart: updatedCart }: { cart: HttpTypes.StoreCart }) => {
-      await markCartCachesStale()
-      return updatedCart
-    })
-    .catch(medusaError)
+async function savePickupShow(
+  cart: HttpTypes.StoreCart,
+  show: PickupShow | null
+) {
+  const { cart: updatedCart } = await sdk.store.cart.update(
+    cart.id,
+    { metadata: { ...cart.metadata, ...pickupShowMetadata(show) } },
+    { fields: CHECKOUT_CART_FIELDS },
+    await getAuthHeaders()
+  )
+  await markCartCachesStale()
+  return updatedCart
 }
 
 export async function addToCart({
@@ -323,12 +319,7 @@ export async function deleteLineItem(lineId: string) {
   }
 
   return sdk.store.cart
-    .deleteLineItem(
-      cartId,
-      lineId,
-      { fields: STORE_CART_FIELDS },
-      headers
-    )
+    .deleteLineItem(cartId, lineId, { fields: STORE_CART_FIELDS }, headers)
     .then(async ({ parent: cart }) => {
       await markCartCachesStale(true)
       if (!cart) {
@@ -340,26 +331,31 @@ export async function deleteLineItem(lineId: string) {
 }
 
 export async function setShippingMethod({
-  cartId,
   shippingMethodId,
+  pickup,
 }: {
-  cartId: string
   shippingMethodId: string
+  pickup: boolean
 }) {
-  const headers = {
-    ...(await getAuthHeaders()),
-  }
+  const cartId = await getCartId()
+  if (!cartId) throw new Error("Missing cart for delivery")
 
   return sdk.store.cart
     .addShippingMethod(
       cartId,
       { option_id: shippingMethodId },
       { fields: CHECKOUT_CART_FIELDS },
-      headers
+      await getAuthHeaders()
     )
     .then(async ({ cart }: { cart: HttpTypes.StoreCart }) => {
+      if (
+        !pickup &&
+        PICKUP_SHOW_METADATA_KEYS.some((key) => cart.metadata?.[key])
+      ) {
+        return savePickupShow(cart, null)
+      }
       await markCartCachesStale()
-      return ensureCheckoutPaymentSession(cart)
+      return cart
     })
     .catch(medusaError)
 }
@@ -374,63 +370,20 @@ export async function initiatePaymentSession(
 
   return sdk.store.payment
     .initiatePaymentSession(cart, data, {}, headers)
-    .then(async () => {
+    .then(async ({ payment_collection }) => {
       await markCartCachesStale()
-      const updatedCart = await retrieveUiCart(cart.id)
-
-      if (!updatedCart) {
-        throw new Error("Could not refresh the cart after starting payment")
+      const result = { ...cart, payment_collection }
+      if (getCheckoutSession(result, data.provider_id)) {
+        return result
       }
 
+      const updatedCart = await retrieveUiCart(cart.id)
+      if (!updatedCart || !getCheckoutSession(updatedCart, data.provider_id)) {
+        throw new Error("Could not confirm the payment session")
+      }
       return updatedCart
     })
     .catch(medusaError)
-}
-
-const hasPendingStripeSession = (cart: HttpTypes.StoreCart) => {
-  return Boolean(
-    cart.payment_collection?.payment_sessions?.some(
-      (session) =>
-        session.status === "pending" && isStripeLike(session.provider_id)
-    )
-  )
-}
-
-const canStartCheckoutPayment = (cart: HttpTypes.StoreCart) => {
-  return Boolean(
-    cart.email &&
-      cart.shipping_address?.address_1 &&
-      (cart.shipping_methods?.length ?? 0) > 0
-  )
-}
-
-export async function ensureCheckoutPaymentSession(
-  cart: HttpTypes.StoreCart
-) {
-  if (!canStartCheckoutPayment(cart) || hasPendingStripeSession(cart)) {
-    return cart
-  }
-
-  const paymentMethods = await listCartPaymentMethods(cart.region?.id ?? "")
-  const availableMethods = (paymentMethods ?? []).filter(
-    (method) => !isManual(method.id)
-  )
-  const onlyStripe =
-    availableMethods.length === 1 && isStripeLike(availableMethods[0].id)
-      ? availableMethods[0].id
-      : null
-
-  if (!onlyStripe) {
-    return cart
-  }
-
-  try {
-    return await initiatePaymentSession(cart, {
-      provider_id: onlyStripe,
-    })
-  } catch {
-    return cart
-  }
 }
 
 export async function applyPromotions(codes: string[]) {
@@ -445,12 +398,27 @@ export async function applyPromotions(codes: string[]) {
   }
 
   return sdk.store.cart
-    .update(cartId, { promo_codes: codes }, { fields: STORE_CART_FIELDS }, headers)
+    .update(
+      cartId,
+      { promo_codes: codes },
+      { fields: STORE_CART_FIELDS },
+      headers
+    )
     .then(async ({ cart }: { cart: HttpTypes.StoreCart }) => {
       await markCartCachesStale(true)
       return cart
     })
     .catch(medusaError)
+}
+
+export async function applyCheckoutPromotions(codes: string[]) {
+  const cart = await applyPromotions(codes)
+  return {
+    cart,
+    shippingMethods: cart.shipping_address?.country_code
+      ? await listCartShippingMethods(cart.id)
+      : [],
+  }
 }
 
 export async function applyGiftCard(_code: string) {
@@ -507,8 +475,7 @@ export async function submitPromotionForm(
   }
 }
 
-// TODO: Pass a POJO instead of a form entity here
-export async function setAddresses(currentState: unknown, formData: FormData) {
+export async function setAddresses(formData: FormData) {
   try {
     if (!formData) {
       throw new Error("No form data found when setting addresses")
@@ -518,62 +485,72 @@ export async function setAddresses(currentState: unknown, formData: FormData) {
       throw new Error("No existing cart found when setting addresses")
     }
 
-    const cart = await retrieveCart(cartId, "id,metadata,region_id")
-    if (!cart) {
-      throw new Error("Could not load the cart when setting addresses")
-    }
-
     const shippingCountry = String(
       formData.get("shipping_address.country_code") ?? ""
     ).toLowerCase()
-    const region = await getRegion(shippingCountry)
+    const [cart, region] = await Promise.all([
+      retrieveCart(cartId, "id,metadata,region_id"),
+      getRegion(shippingCountry),
+    ])
+    if (!cart) {
+      throw new Error("Could not load the cart when setting addresses")
+    }
     if (!region) {
       throw new Error("This store does not ship to the selected country")
     }
 
-    const data = {
-      region_id: region.id,
-      shipping_address: {
-        first_name: formData.get("shipping_address.first_name"),
-        last_name: formData.get("shipping_address.last_name"),
-        address_1: formData.get("shipping_address.address_1"),
+    const address = (prefix: "shipping_address" | "billing_address") => {
+      const field = (name: string) => {
+        const value = formData.get(`${prefix}.${name}`)
+        return typeof value === "string" ? value : null
+      }
+      return {
+        first_name: field("first_name"),
+        last_name: field("last_name"),
+        address_1: field("address_1"),
         address_2: "",
-        company: formData.get("shipping_address.company"),
-        postal_code: formData.get("shipping_address.postal_code"),
-        city: formData.get("shipping_address.city"),
-        country_code: formData.get("shipping_address.country_code"),
-        province: formData.get("shipping_address.province"),
-        phone: formData.get("shipping_address.phone"),
-      },
-      email: formData.get("email"),
+        company: field("company"),
+        postal_code: field("postal_code"),
+        city: field("city"),
+        country_code: field("country_code"),
+        province: field("province"),
+        phone: field("phone"),
+      }
+    }
+    const shippingAddress = address("shipping_address")
+    const data: HttpTypes.StoreUpdateCart = {
+      region_id: region.id,
+      shipping_address: shippingAddress,
+      billing_address:
+        formData.get("same_as_billing") === "on"
+          ? shippingAddress
+          : address("billing_address"),
+      email: String(formData.get("email") ?? ""),
       metadata: {
         ...(cart.metadata ?? {}),
         [NEWSLETTER_OPT_IN_KEY]: formData.get("newsletter_opt_in") === "on",
       },
-    } as HttpTypes.StoreUpdateCart
-
-    const sameAsBilling = formData.get("same_as_billing")
-    if (sameAsBilling === "on") data.billing_address = data.shipping_address
-
-    if (sameAsBilling !== "on")
-      data.billing_address = {
-        first_name: formData.get("billing_address.first_name"),
-        last_name: formData.get("billing_address.last_name"),
-        address_1: formData.get("billing_address.address_1"),
-        address_2: "",
-        company: formData.get("billing_address.company"),
-        postal_code: formData.get("billing_address.postal_code"),
-        city: formData.get("billing_address.city"),
-        country_code: formData.get("billing_address.country_code"),
-        province: formData.get("billing_address.province"),
-        phone: formData.get("billing_address.phone"),
-      }
-    await updateCart(data)
+    }
+    const [{ cart: updated }, paymentMethods] = await Promise.all([
+      sdk.store.cart.update(
+        cartId,
+        data,
+        { fields: CHECKOUT_CART_FIELDS },
+        await getAuthHeaders()
+      ),
+      cart.region_id !== region.id
+        ? listCartPaymentMethods(region.id)
+        : undefined,
+    ])
+    await markCartCachesStale(true)
+    return {
+      cart: updated,
+      shippingMethods: await listCartShippingMethods(updated.id),
+      paymentMethods,
+    }
   } catch (e) {
     return e instanceof Error ? e.message : "Could not save the addresses"
   }
-
-  redirect("/checkout?step=delivery")
 }
 
 /**

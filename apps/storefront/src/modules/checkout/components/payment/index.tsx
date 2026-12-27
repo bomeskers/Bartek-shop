@@ -1,9 +1,8 @@
 "use client"
 import { RadioGroup } from "@headlessui/react"
-import { getPaymentInfo, isManual, isStripeLike } from "@lib/constants"
-import { initiatePaymentSession } from "@lib/data/cart"
+import { getPaymentInfo, isStripeLike } from "@lib/constants"
+import { goToStep, useCheckoutCart } from "../checkout-cart"
 import { trackAddPaymentInfo } from "@lib/analytics/ecommerce"
-import { notifyCartUpdated } from "@lib/util/cart-events"
 import { CheckCircleSolid, CreditCard } from "@medusajs/icons"
 import Bancontact from "@modules/common/icons/bancontact"
 import Ideal from "@modules/common/icons/ideal"
@@ -24,118 +23,67 @@ import PaymentContainer, {
   StripePaymentContainer,
 } from "@modules/checkout/components/payment-container"
 import Divider from "@modules/common/components/divider"
-import {
-  Button,
-  Heading,
-  Text,
-  clx,
-} from "@modules/common/components/ui"
-import { HttpTypes } from "@medusajs/types"
-import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { Button, Heading, Text, clx } from "@modules/common/components/ui"
+import { useRouter, useSearchParams } from "next/navigation"
+import { useEffect, useState } from "react"
 
-const Payment = ({
-  cart,
-  availablePaymentMethods,
-}: {
-  cart: HttpTypes.StoreCart
-  availablePaymentMethods: { id: string }[]
-}) => {
-  const activeSession = cart.payment_collection?.payment_sessions?.find(
-    (paymentSession) => paymentSession.status === "pending"
-  )
+const Payment = () => {
+  const {
+    cart,
+    paymentMethods,
+    activeSession,
+    startPayment,
+    startingPayment,
+    paymentError,
+    deliveryConfirmed,
+    updatingCart,
+  } = useCheckoutCart()
 
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [paymentComplete, setPaymentComplete] = useState(false)
   const [stripeMethodType, setStripeMethodType] = useState<string | null>(null)
-  const [selectedPaymentMethod, setSelectedPaymentMethod] = useState(
-    activeSession?.provider_id ?? ""
-  )
+  const [choice, setChoice] = useState("")
 
   const searchParams = useSearchParams()
   const router = useRouter()
-  const pathname = usePathname()
-
-  const isOpen = searchParams.get("step") === "payment"
-  const initiatingStripe = useRef(false)
-  const paymentMethods = (availablePaymentMethods ?? []).filter(
-    (method) => !isManual(method.id)
-  )
+  const step = searchParams.get("step")
+  const isOpen = step === "payment"
   const onlyStripe =
     paymentMethods.length === 1 && isStripeLike(paymentMethods[0].id)
       ? paymentMethods[0].id
       : null
 
-  const startPaymentSession = useCallback(
-    async (method: string) => {
-      const updatedCart = await initiatePaymentSession(cart, {
-        provider_id: method,
-      })
-      if (updatedCart) {
-        notifyCartUpdated({ cart: updatedCart })
-      }
-      return updatedCart
-    },
-    [cart]
-  )
-
-  const setPaymentMethod = async (method: string) => {
-    setError(null)
-    setSelectedPaymentMethod(method)
-    if (isStripeLike(method)) {
-      await startPaymentSession(method)
-    }
-  }
+  const selectedPaymentMethod =
+    onlyStripe ??
+    (paymentMethods.some(({ id }) => id === choice)
+      ? choice
+      : activeSession?.provider_id ?? "")
 
   const paidByGiftcard = !!(
-    (cart as unknown as Record<string, unknown>)?.gift_cards && ((cart as unknown as Record<string, unknown>)?.gift_cards as unknown[])?.length > 0 && cart?.total === 0
+    (cart as unknown as Record<string, unknown>)?.gift_cards &&
+    ((cart as unknown as Record<string, unknown>)?.gift_cards as unknown[])
+      ?.length > 0 &&
+    cart?.total === 0
   )
 
-  const paymentReady =
-    (activeSession && (cart?.shipping_methods?.length ?? 0) !== 0) || paidByGiftcard
-
-  const createQueryString = useCallback(
-    (name: string, value: string) => {
-      const params = new URLSearchParams(searchParams)
-      params.set(name, value)
-
-      return params.toString()
-    },
-    [searchParams]
-  )
-
-  const handleEdit = () => {
-    router.push(pathname + "?" + createQueryString("step", "payment"), {
-      scroll: false,
-    })
-  }
+  const paymentReady = (activeSession && deliveryConfirmed) || paidByGiftcard
+  const stripeSelected = isStripeLike(selectedPaymentMethod)
+  const needsSession = activeSession?.provider_id !== selectedPaymentMethod
+  const busy = startingPayment || updatingCart || isLoading
 
   const handleSubmit = async () => {
     setIsLoading(true)
     try {
-      const shouldInputPaymentDetails =
-        isStripeLike(selectedPaymentMethod) && !activeSession
-
-      const checkActiveSession =
-        activeSession?.provider_id === selectedPaymentMethod
-
-      if (!checkActiveSession) {
-        await startPaymentSession(selectedPaymentMethod)
+      if (!paidByGiftcard && needsSession) {
+        if (!(await startPayment(selectedPaymentMethod)) || stripeSelected)
+          return
       }
-
-      if (!shouldInputPaymentDetails) {
-        trackAddPaymentInfo(
-          cart,
-          stripeMethodType || selectedPaymentMethod || undefined
-        )
-        return router.push(
-          pathname + "?" + createQueryString("step", "review"),
-          {
-            scroll: false,
-          }
-        )
-      }
+      trackAddPaymentInfo(
+        cart,
+        stripeMethodType || selectedPaymentMethod || undefined
+      )
+      goToStep("review")
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
     } finally {
@@ -160,30 +108,37 @@ const Payment = ({
   }
 
   useEffect(() => {
-    if (!isOpen || !onlyStripe) {
-      return
+    if (
+      (step === "delivery" || isOpen || step === "review") &&
+      deliveryConfirmed &&
+      !paidByGiftcard &&
+      !busy &&
+      !paymentError &&
+      stripeSelected &&
+      needsSession &&
+      (onlyStripe || isOpen)
+    ) {
+      void startPayment(selectedPaymentMethod)
     }
-
-    setSelectedPaymentMethod(onlyStripe)
-
-    if (activeSession?.provider_id === onlyStripe || initiatingStripe.current) {
-      return
-    }
-
-    initiatingStripe.current = true
-    startPaymentSession(onlyStripe)
-      .catch((err) => {
-        setError(err instanceof Error ? err.message : String(err))
-      })
-      .finally(() => {
-        initiatingStripe.current = false
-      })
-  }, [isOpen, onlyStripe, activeSession?.provider_id, cart.id, startPaymentSession])
+  }, [
+    step,
+    isOpen,
+    deliveryConfirmed,
+    paidByGiftcard,
+    busy,
+    paymentError,
+    stripeSelected,
+    needsSession,
+    onlyStripe,
+    startPayment,
+    selectedPaymentMethod,
+  ])
 
   return (
     <div className="bg-white">
       <div className="flex flex-row items-center justify-between mb-6">
         <Heading
+          id="checkout-payment"
           level="h2"
           className={clx(
             "flex flex-row text-3xl-regular gap-x-2 items-baseline",
@@ -196,21 +151,32 @@ const Payment = ({
           Payment
           {!isOpen && paymentReady && <CheckCircleSolid color="#e23b16" />}
         </Heading>
-        {!isOpen && paymentReady && (
-          <Text>
-            <button
-              onClick={handleEdit}
-              className="text-ui-fg-interactive hover:text-ui-fg-interactive-hover"
-              data-testid="edit-payment-button"
-            >
-              Edit
-            </button>
-          </Text>
-        )}
+        {!isOpen &&
+          (paymentReady || (step === "review" && deliveryConfirmed)) && (
+            <Text>
+              <button
+                onClick={() => goToStep("payment")}
+                className="text-ui-fg-interactive hover:text-ui-fg-interactive-hover"
+                data-testid="edit-payment-button"
+              >
+                Edit
+              </button>
+            </Text>
+          )}
       </div>
       <div>
         <div className={isOpen ? "block" : "hidden"}>
-          {!paidByGiftcard && onlyStripe && (
+          {!deliveryConfirmed && !updatingCart && (
+            <button type="button" onClick={() => goToStep("delivery")}>
+              Confirm delivery to continue
+            </button>
+          )}
+          {!paidByGiftcard && !paymentMethods.length && (
+            <button type="button" onClick={() => router.refresh()}>
+              No payment methods available. Try again
+            </button>
+          )}
+          {!paidByGiftcard && onlyStripe && !paymentError && (
             <StripePaymentContainer
               bare
               paymentProviderId={onlyStripe}
@@ -223,8 +189,13 @@ const Payment = ({
 
           {!paidByGiftcard && !onlyStripe && !!paymentMethods.length && (
             <RadioGroup
+              disabled={busy}
               value={selectedPaymentMethod}
-              onChange={(value: string) => setPaymentMethod(value)}
+              onChange={(value: string) => {
+                setError(null)
+                setPaymentComplete(false)
+                setChoice(value)
+              }}
             >
               {paymentMethods.map((paymentMethod) => (
                 <div key={paymentMethod.id}>
@@ -261,10 +232,20 @@ const Payment = ({
             </div>
           )}
 
+          {startingPayment && <p role="status">Loading payment methods...</p>}
           <ErrorMessage
-            error={error}
+            error={paymentError ?? error}
             data-testid="payment-method-error-message"
           />
+          {paymentError && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => startPayment(selectedPaymentMethod)}
+            >
+              Try again
+            </button>
+          )}
 
           <Button
             size="large"
@@ -272,8 +253,11 @@ const Payment = ({
             onClick={handleSubmit}
             isLoading={isLoading}
             disabled={
-              (isStripeLike(selectedPaymentMethod) && !paymentComplete) ||
-              (!selectedPaymentMethod && !paidByGiftcard)
+              busy ||
+              !deliveryConfirmed ||
+              (!paidByGiftcard &&
+                (!selectedPaymentMethod ||
+                  (stripeSelected && (needsSession || !paymentComplete))))
             }
             data-testid="submit-payment-button"
           >

@@ -9,7 +9,7 @@ import type {
   ResultCode,
   SubmitActions,
 } from "@adyen/adyen-web"
-import { isAdyen } from "@lib/constants"
+import { useCheckoutCart } from "../checkout-cart"
 import { AdyenPaymentResult, submitAdyenPayment } from "@lib/data/adyen"
 import { HttpTypes } from "@medusajs/types"
 import { Button } from "@modules/common/components/ui"
@@ -36,9 +36,7 @@ const AdyenPaymentButton = ({
   const containerRef = useRef<HTMLDivElement>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
 
-  const session = cart.payment_collection?.payment_sessions?.find((s) =>
-    isAdyen(s.provider_id)
-  )
+  const { activeSession: session } = useCheckoutCart()
 
   useEffect(() => {
     if (!session || notReady || !clientKey || !containerRef.current) {

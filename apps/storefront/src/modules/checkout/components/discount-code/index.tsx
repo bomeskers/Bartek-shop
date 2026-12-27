@@ -1,6 +1,12 @@
 "use client"
 
-import { Badge, Heading, Input, Label, Text } from "@modules/common/components/ui"
+import {
+  Badge,
+  Heading,
+  Input,
+  Label,
+  Text,
+} from "@modules/common/components/ui"
 import React from "react"
 
 import { applyPromotions } from "@lib/data/cart"
@@ -13,24 +19,34 @@ import { SubmitButton } from "../submit-button"
 
 type DiscountCodeProps = {
   cart: HttpTypes.StoreCart
+  onApply?: (codes: string[]) => Promise<void>
 }
 
-const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
+const DiscountCode: React.FC<DiscountCodeProps> = ({ cart, onApply }) => {
   const [isOpen, setIsOpen] = React.useState(false)
   const [errorMessage, setErrorMessage] = React.useState("")
 
   const { promotions = [] } = cart
+  const saveCodes = async (codes: string[]) => {
+    setErrorMessage("")
+    try {
+      if (onApply) {
+        await onApply(codes)
+      } else {
+        notifyCartUpdated({ cart: await applyPromotions(codes) })
+      }
+    } catch (e) {
+      setErrorMessage(e instanceof Error ? e.message : String(e))
+    }
+  }
   const removePromotionCode = async (code: string) => {
     const validPromotions = promotions.filter(
       (promotion) => promotion.code !== code
     )
 
-    const updatedCart = await applyPromotions(
+    await saveCodes(
       validPromotions.filter((p) => p.code !== undefined).map((p) => p.code!)
     )
-    if (updatedCart) {
-      notifyCartUpdated({ cart: updatedCart })
-    }
   }
 
   const addPromotionCode = async (formData: FormData) => {
@@ -46,14 +62,7 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
       .map((p) => p.code!)
     codes.push(code.toString())
 
-    try {
-      const updatedCart = await applyPromotions(codes)
-      if (updatedCart) {
-        notifyCartUpdated({ cart: updatedCart })
-      }
-    } catch (e) {
-      setErrorMessage(e instanceof Error ? e.message : String(e))
-    }
+    await saveCodes(codes)
 
     if (input) {
       input.value = ""
@@ -99,13 +108,12 @@ const DiscountCode: React.FC<DiscountCodeProps> = ({ cart }) => {
                   Apply
                 </SubmitButton>
               </div>
-
-              <ErrorMessage
-                error={errorMessage}
-                data-testid="discount-error-message"
-              />
             </>
           )}
+          <ErrorMessage
+            error={errorMessage}
+            data-testid="discount-error-message"
+          />
         </form>
 
         {promotions.length > 0 && (

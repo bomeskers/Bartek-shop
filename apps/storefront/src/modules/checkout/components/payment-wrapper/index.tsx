@@ -33,10 +33,7 @@ const getStripePromise = (key: string, stripeAccount?: string) => {
 }
 
 const PaymentWrapper: React.FC<PaymentWrapperProps> = ({ children }) => {
-  const { cart } = useCheckoutCart()
-  const paymentSession = cart.payment_collection?.payment_sessions?.find(
-    (s) => s.status === "pending"
-  )
+  const { activeSession: paymentSession } = useCheckoutCart()
 
   if (paymentSession && isStripeLike(paymentSession.provider_id)) {
     // Medusa Payments creates the payment on the account's Stripe connected account,

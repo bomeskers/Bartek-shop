@@ -1,34 +1,18 @@
 "use server"
 
 import { sdk } from "@lib/config"
-import { HttpTypes } from "@medusajs/types"
-import { getAuthHeaders, getCacheOptions } from "./cookies"
+import { getAuthHeaders, getCartId } from "./cookies"
 
 export const listCartShippingMethods = async (cartId: string) => {
-  const headers = {
-    ...(await getAuthHeaders()),
-  }
-
-  const next = {
-    ...(await getCacheOptions("fulfillment")),
-  }
-  const hasCacheTag = "tags" in next && next.tags.length > 0
-
-  return sdk.client
-    .fetch<HttpTypes.StoreShippingOptionListResponse>(
-      `/store/shipping-options`,
+  // Keep options in the checkout, not a persistent cache keyed only by cart ID:
+  // an address or promotion change can change eligibility for the same cart.
+  return sdk.store.fulfillment
+    .listCartOptions(
       {
-        method: "GET",
-        query: {
-          cart_id: cartId,
-          fields: "+type,+type.code,+type.label,+data,+amount",
-        },
-        headers,
-        next,
-        // Cache per browser so a shipping-method choice can refresh the cart
-        // without listing options again. Missing cache id stays uncached.
-        cache: hasCacheTag ? "force-cache" : "no-store",
-      }
+        cart_id: cartId,
+        fields: "+type,+type.code,+type.label,+data,+amount",
+      },
+      await getAuthHeaders()
     )
     .then(({ shipping_options }) => shipping_options)
     .catch(() => {
@@ -36,37 +20,33 @@ export const listCartShippingMethods = async (cartId: string) => {
     })
 }
 
-export const calculatePriceForShippingOption = async (
-  optionId: string,
-  cartId: string,
-  data?: Record<string, unknown>
-) => {
-  const headers = {
-    ...(await getAuthHeaders()),
+export const calculateShippingPrices = async (
+  optionIds: string[]
+): Promise<Record<string, number>> => {
+  const [cartId, headers] = await Promise.all([getCartId(), getAuthHeaders()])
+  if (!cartId) {
+    throw new Error("Missing cart for delivery prices")
   }
 
-  const next = {
-    ...(await getCacheOptions("fulfillment")),
-  }
-
-  const body = { cart_id: cartId, data }
-
-  if (data) {
-    body.data = data
-  }
-
-  return sdk.client
-    .fetch<{ shipping_option: HttpTypes.StoreCartShippingOption }>(
-      `/store/shipping-options/${optionId}/calculate`,
-      {
-        method: "POST",
-        body,
-        headers,
-        next,
-      }
+  const prices: Record<string, number> = {}
+  // Client-dispatched actions are sequential. Run independent quotes together
+  // here and keep a failed carrier from hiding the other prices.
+  const ids = [...new Set(optionIds)]
+  for (let i = 0; i < ids.length; i += 6) {
+    await Promise.allSettled(
+      ids.slice(i, i + 6).map(async (id) => {
+        const { shipping_option } = await sdk.store.fulfillment.calculate(
+          id,
+          { cart_id: cartId },
+          {},
+          headers
+        )
+        const amount = shipping_option.amount
+        if (typeof amount === "number" && Number.isFinite(amount)) {
+          prices[id] = amount
+        }
+      })
     )
-    .then(({ shipping_option }) => shipping_option)
-    .catch((_e) => {
-      return null
-    })
+  }
+  return prices
 }

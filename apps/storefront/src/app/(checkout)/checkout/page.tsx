@@ -1,4 +1,4 @@
-import { ensureCheckoutPaymentSession, retrieveCart } from "@lib/data/cart"
+import { retrieveCart } from "@lib/data/cart"
 import { retrieveCustomer } from "@lib/data/customer"
 import { listCartShippingMethods } from "@lib/data/fulfillment"
 import { listCartPaymentMethods } from "@lib/data/payment"
@@ -13,34 +13,39 @@ export const metadata: Metadata = {
 }
 
 export default async function Checkout() {
-  const cart = await retrieveCart()
+  const cartPromise = retrieveCart()
+  const [cart, customer, countries, shippingMethods, paymentMethods] =
+    await Promise.all([
+      cartPromise,
+      retrieveCustomer(),
+      listStoreCountries(),
+      cartPromise.then((cart) =>
+        cart?.shipping_address?.country_code
+          ? listCartShippingMethods(cart.id)
+          : []
+      ),
+      cartPromise.then((cart) =>
+        cart
+          ? listCartPaymentMethods(cart.region_id ?? cart.region?.id ?? "")
+          : []
+      ),
+    ])
 
   if (!cart) {
     return notFound()
   }
 
-  const customer = await retrieveCustomer()
-  const [shippingMethods, paymentMethods, countries, shows] = await Promise.all([
-    listCartShippingMethods(cart.id),
-    listCartPaymentMethods(cart.region?.id ?? ""),
-    listStoreCountries(),
-    listShows(),
-  ])
-
-  if (!shippingMethods || !paymentMethods) {
-    return notFound()
-  }
-
-  const checkoutCart = await ensureCheckoutPaymentSession(cart)
+  // Stream the optional concert feed without delaying regular delivery.
+  const upcomingShows = listShows().then(({ upcoming }) => upcoming)
 
   return (
     <CheckoutClient
-      cart={checkoutCart}
+      cart={cart}
       customer={customer}
       countries={countries}
       shippingMethods={shippingMethods}
       paymentMethods={paymentMethods}
-      upcomingShows={shows.upcoming}
+      upcomingShows={upcomingShows}
     />
   )
 }
