@@ -1,8 +1,8 @@
 "use client"
 
+import type { Show } from "@lib/data/shows"
 import { HttpTypes } from "@medusajs/types"
 import { CheckoutCartProvider } from "@modules/checkout/components/checkout-cart"
-import PaymentWrapper from "@modules/checkout/components/payment-wrapper"
 import CheckoutForm from "@modules/checkout/templates/checkout-form"
 import CheckoutTracker from "@modules/analytics/components/checkout-tracker"
 import CheckoutSummary from "@modules/checkout/templates/checkout-summary"
@@ -10,19 +10,24 @@ import CheckoutSummary from "@modules/checkout/templates/checkout-summary"
 const CheckoutClient = ({
   cart,
   customer,
+  countries,
   shippingMethods,
   paymentMethods,
+  upcomingShows,
 }: {
   cart: HttpTypes.StoreCart
   customer: HttpTypes.StoreCustomer | null
+  countries: { iso_2?: string | null; display_name?: string | null }[]
   shippingMethods: HttpTypes.StoreCartShippingOption[]
   paymentMethods: { id: string }[]
+  upcomingShows: Show[]
 }) => {
   return (
     <CheckoutCartProvider
       cart={cart}
       shippingMethods={shippingMethods}
       paymentMethods={paymentMethods}
+      upcomingShows={upcomingShows}
     >
       <CheckoutTracker cart={cart} />
       <div className="checkout-page copy-page" data-testid="checkout-container">
@@ -30,9 +35,7 @@ const CheckoutClient = ({
           <h1>Checkout</h1>
         </div>
         <div className="commerce-cart">
-          <PaymentWrapper>
-            <CheckoutForm customer={customer} />
-          </PaymentWrapper>
+          <CheckoutForm customer={customer} countries={countries} />
           <div className="relative">
             <div className="sticky top-[calc(13vh+1.5rem)]">
               <CheckoutSummary />

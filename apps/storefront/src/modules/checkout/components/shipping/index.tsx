@@ -1,10 +1,17 @@
 "use client"
 import { Radio, RadioGroup } from "@headlessui/react"
-import { setShippingMethod } from "@lib/data/cart"
+import { setPickupShow, setShippingMethod } from "@lib/data/cart"
+import type { Show } from "@lib/data/shows"
 import { calculatePriceForShippingOption } from "@lib/data/fulfillment"
 import { trackAddShippingInfo } from "@lib/analytics/ecommerce"
 import { notifyCartUpdated } from "@lib/util/cart-events"
 import { convertToLocale } from "@lib/util/money"
+import {
+  formatPickupShow,
+  isPickupAtShowOption,
+  pickupShowFromMetadata,
+  pickupShowFromShow,
+} from "@lib/util/pickup-at-show"
 import { CheckCircleSolid, Loader } from "@medusajs/icons"
 import { HttpTypes } from "@medusajs/types"
 import ErrorMessage from "@modules/checkout/components/error-message"
@@ -12,83 +19,120 @@ import Divider from "@modules/common/components/divider"
 import MedusaRadio from "@modules/common/components/radio"
 import { Button, clx, Heading, Text } from "@modules/common/components/ui"
 import { usePathname, useRouter, useSearchParams } from "next/navigation"
-import { useEffect, useState } from "react"
-
-const PICKUP_OPTION_ON = "__PICKUP_ON"
-const PICKUP_OPTION_OFF = "__PICKUP_OFF"
+import { useEffect, useMemo, useRef, useState } from "react"
 
 type ShippingProps = {
   cart: HttpTypes.StoreCart
   availableShippingMethods: HttpTypes.StoreCartShippingOption[] | null
+  upcomingShows: Show[]
 }
 
-function formatAddress(address: HttpTypes.StoreCartAddress) {
-  if (!address) {
-    return ""
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+]
+
+const formatShowWhen = (datetime: string) => {
+  const [datePart, timePart = ""] = datetime.split("T")
+  const [year, month, day] = datePart.split("-").map(Number)
+  const [hour = "00", minute = "00"] = timePart.split(":")
+  if (!year || !month || !day || !MONTHS[month - 1]) {
+    return datetime
   }
-
-  let ret = ""
-
-  if (address.address_1) {
-    ret += ` ${address.address_1}`
-  }
-
-  if (address.address_2) {
-    ret += `, ${address.address_2}`
-  }
-
-  if (address.postal_code) {
-    ret += `, ${address.postal_code} ${address.city}`
-  }
-
-  if (address.country_code) {
-    ret += `, ${address.country_code.toUpperCase()}`
-  }
-
-  return ret
+  const hasTime = !(hour === "00" && minute.startsWith("00"))
+  return [
+    String(day).padStart(2, "0"),
+    `${MONTHS[month - 1]} '${String(year).slice(-2)}`,
+    hasTime ? `${hour.padStart(2, "0")}:${minute.slice(0, 2)}` : "",
+  ]
+    .filter(Boolean)
+    .join(" ")
 }
 
 const Shipping: React.FC<ShippingProps> = ({
   cart,
   availableShippingMethods,
+  upcomingShows,
 }) => {
   const [isLoading, setIsLoading] = useState(false)
   const [isLoadingPrices, setIsLoadingPrices] = useState(true)
 
-  const [showPickupOptions, setShowPickupOptions] =
-    useState<string>(PICKUP_OPTION_OFF)
   const [calculatedPricesMap, setCalculatedPricesMap] = useState<
     Record<string, number>
   >({})
   const [error, setError] = useState<string | null>(null)
-  const [shippingMethodId, setShippingMethodId] = useState<string | null>(
+  const pickupOption = availableShippingMethods?.find((method) =>
+    isPickupAtShowOption(method)
+  )
+  const shippingMethods = availableShippingMethods?.filter(
+    (method) => !isPickupAtShowOption(method)
+  )
+  const defaultShippingMethodId = shippingMethods?.[0]?.id ?? null
+  const cartShippingOptionId =
     cart.shipping_methods?.at(-1)?.shipping_option_id || null
+  const cartHasPaidShipping = Boolean(
+    shippingMethods?.some((method) => method.id === cartShippingOptionId)
+  )
+  const [shippingMethodId, setShippingMethodId] = useState<string | null>(
+    cartHasPaidShipping
+      ? cartShippingOptionId
+      : defaultShippingMethodId || cartShippingOptionId
   )
   const [confirmedShippingMethods, setConfirmedShippingMethods] = useState(
     cart.shipping_methods
   )
+  const [pendingShowId, setPendingShowId] = useState<string | null>(null)
+  const appliedDeliveryDefault = useRef(false)
 
   const searchParams = useSearchParams()
   const router = useRouter()
   const pathname = usePathname()
 
   const isOpen = searchParams.get("step") === "delivery"
-
-  const _shippingMethods = availableShippingMethods?.filter(
-    (sm) => (sm as unknown as { service_zone?: { fulfillment_set?: { type?: string; location?: { address: HttpTypes.StoreCartAddress } } } }).service_zone?.fulfillment_set?.type !== "pickup"
+  const hasUpcomingShows = upcomingShows.length > 0
+  const pickupSelected = Boolean(
+    pickupOption && shippingMethodId === pickupOption.id
   )
-
-  const _pickupMethods = availableShippingMethods?.filter(
-    (sm) => (sm as unknown as { service_zone?: { fulfillment_set?: { type?: string; location?: { address: HttpTypes.StoreCartAddress } } } }).service_zone?.fulfillment_set?.type === "pickup"
+  const savedPickupShow = pickupShowFromMetadata(cart.metadata)
+  const selectedShowId =
+    pendingShowId ??
+    (savedPickupShow &&
+    upcomingShows.some((show) => show.id === savedPickupShow.id)
+      ? savedPickupShow.id
+      : null)
+  const selectedShow = useMemo(
+    () => upcomingShows.find((show) => show.id === selectedShowId) ?? null,
+    [selectedShowId, upcomingShows]
   )
-
-  const hasPickupOptions = !!_pickupMethods?.length
+  const confirmedMethodId =
+    confirmedShippingMethods?.at(-1)?.shipping_option_id ?? null
+  const confirmedPickup = Boolean(
+    pickupOption && confirmedMethodId === pickupOption.id
+  )
+  const confirmedShipping = Boolean(
+    shippingMethods?.some((option) => option.id === confirmedMethodId)
+  )
+  const canContinue =
+    confirmedShipping ||
+    (confirmedPickup &&
+      Boolean(selectedShow) &&
+      savedPickupShow?.id === selectedShow?.id)
 
   useEffect(() => {
     setIsLoadingPrices(true)
 
-    if (_shippingMethods?.length) {
-      const promises = _shippingMethods
+    if (shippingMethods?.length) {
+      const promises = shippingMethods
         .filter((sm) => sm.price_type === "calculated")
         .map((sm) => calculatePriceForShippingOption(sm.id, cart.id))
 
@@ -112,10 +156,6 @@ const Shipping: React.FC<ShippingProps> = ({
     } else {
       setIsLoadingPrices(false)
     }
-
-    if (_pickupMethods?.find((m) => m.id === shippingMethodId)) {
-      setShowPickupOptions(PICKUP_OPTION_ON)
-    }
   }, [availableShippingMethods])
 
   const handleEdit = () => {
@@ -130,17 +170,16 @@ const Shipping: React.FC<ShippingProps> = ({
     router.push(pathname + "?step=payment", { scroll: false })
   }
 
-  const handleSetShippingMethod = async (
-    id: string,
-    variant: "shipping" | "pickup"
-  ) => {
-    setError(null)
-
-    if (variant === "pickup") {
-      setShowPickupOptions(PICKUP_OPTION_ON)
-    } else {
-      setShowPickupOptions(PICKUP_OPTION_OFF)
+  const persistPickupShow = async (show: Show | null) => {
+    const updatedCart = await setPickupShow(show ? pickupShowFromShow(show) : null)
+    if (updatedCart) {
+      notifyCartUpdated({ cart: updatedCart })
     }
+    return updatedCart
+  }
+
+  const handleSetShippingMethod = async (id: string) => {
+    setError(null)
 
     let currentId: string | null = null
     setIsLoading(true)
@@ -149,28 +188,98 @@ const Shipping: React.FC<ShippingProps> = ({
       return id
     })
 
-    await setShippingMethod({ cartId: cart.id, shippingMethodId: id })
-      .then((updatedCart) => {
-        if (updatedCart?.shipping_methods) {
-          setConfirmedShippingMethods(updatedCart.shipping_methods)
-        }
-        if (updatedCart) {
+    try {
+      const updatedCart = await setShippingMethod({
+        cartId: cart.id,
+        shippingMethodId: id,
+      })
+      if (updatedCart?.shipping_methods) {
+        setConfirmedShippingMethods(updatedCart.shipping_methods)
+      }
+
+      const nextIsPickup = pickupOption?.id === id
+      if (!nextIsPickup) {
+        setPendingShowId(null)
+        const clearedCart = await persistPickupShow(null)
+        if (clearedCart) {
+          notifyCartUpdated({ cart: clearedCart })
+        } else if (updatedCart) {
           notifyCartUpdated({ cart: updatedCart })
         }
-      })
-      .catch((err) => {
-        setShippingMethodId(currentId)
+      } else if (updatedCart) {
+        notifyCartUpdated({ cart: updatedCart })
+      }
+    } catch (err) {
+      setShippingMethodId(currentId)
+      setError(err instanceof Error ? err.message : "Could not save delivery")
+    } finally {
+      setIsLoading(false)
+    }
+  }
 
-        setError(err.message)
-      })
-      .finally(() => {
-        setIsLoading(false)
-      })
+  const handleSelectShow = async (showId: string) => {
+    const show = upcomingShows.find((candidate) => candidate.id === showId)
+    if (!show) {
+      return
+    }
+
+    setError(null)
+    setIsLoading(true)
+    setPendingShowId(show.id)
+
+    try {
+      await persistPickupShow(show)
+      setPendingShowId(null)
+    } catch (err) {
+      setPendingShowId(null)
+      setError(err instanceof Error ? err.message : "Could not save the show")
+    } finally {
+      setIsLoading(false)
+    }
   }
 
   useEffect(() => {
     setError(null)
   }, [isOpen])
+
+  useEffect(() => {
+    if (!isOpen) {
+      appliedDeliveryDefault.current = false
+      return
+    }
+
+    if (
+      appliedDeliveryDefault.current ||
+      !defaultShippingMethodId ||
+      isLoading
+    ) {
+      return
+    }
+
+    appliedDeliveryDefault.current = true
+
+    const selectedCartMethodId =
+      confirmedShippingMethods?.at(-1)?.shipping_option_id ??
+      cartShippingOptionId
+
+    if (
+      selectedCartMethodId &&
+      shippingMethods?.some((method) => method.id === selectedCartMethodId)
+    ) {
+      return
+    }
+
+    void handleSetShippingMethod(defaultShippingMethodId)
+  }, [
+    cartShippingOptionId,
+    confirmedShippingMethods,
+    defaultShippingMethodId,
+    isLoading,
+    isOpen,
+    shippingMethods,
+  ])
+
+  const collapsedShow = pickupShowFromMetadata(cart.metadata)
 
   return (
     <div className="bg-white">
@@ -218,53 +327,15 @@ const Shipping: React.FC<ShippingProps> = ({
             </div>
             <div data-testid="delivery-options-container">
               <div className="pb-8 md:pt-0 pt-2">
-                {hasPickupOptions && (
-                  <RadioGroup
-                    value={showPickupOptions}
-                    onChange={(_value) => {
-                      const id = _pickupMethods.find(
-                        (option) => !option.insufficient_inventory
-                      )?.id
-
-                      if (id) {
-                        handleSetShippingMethod(id, "pickup")
-                      }
-                    }}
-                  >
-                    <Radio
-                      value={PICKUP_OPTION_ON}
-                      data-testid="delivery-option-radio"
-                      className={clx(
-                        "flex items-center justify-between text-small-regular cursor-pointer py-4 border rounded-rounded px-8 mb-2 hover:shadow-borders-interactive-with-active",
-                        {
-                          "border-ui-border-interactive":
-                            showPickupOptions === PICKUP_OPTION_ON,
-                        }
-                      )}
-                    >
-                      <div className="flex items-center gap-x-4">
-                        <MedusaRadio
-                          checked={showPickupOptions === PICKUP_OPTION_ON}
-                        />
-                        <span className="text-base-regular">
-                          Pick up your order
-                        </span>
-                      </div>
-                      <span className="justify-self-end text-ui-fg-base">
-                        -
-                      </span>
-                    </Radio>
-                  </RadioGroup>
-                )}
                 <RadioGroup
                   value={shippingMethodId}
                   onChange={(v) => {
                     if (v) {
-                      return handleSetShippingMethod(v, "shipping")
+                      return handleSetShippingMethod(v)
                     }
                   }}
                 >
-                  {_shippingMethods?.map((option) => {
+                  {shippingMethods?.map((option) => {
                     const isDisabled =
                       option.price_type === "calculated" &&
                       !isLoadingPrices &&
@@ -314,70 +385,96 @@ const Shipping: React.FC<ShippingProps> = ({
                       </Radio>
                     )
                   })}
+                  {pickupOption ? (
+                    <Radio
+                      value={pickupOption.id}
+                      data-testid="delivery-option-radio"
+                      disabled={!hasUpcomingShows}
+                      className={clx(
+                        "flex items-center justify-between text-small-regular cursor-pointer py-4 border rounded-rounded px-8 mb-2 hover:shadow-borders-interactive-with-active",
+                        {
+                          "border-ui-border-interactive": pickupSelected,
+                          "hover:shadow-brders-none cursor-not-allowed":
+                            !hasUpcomingShows,
+                        }
+                      )}
+                    >
+                      <div className="flex items-center gap-x-4">
+                        <MedusaRadio checked={pickupSelected} />
+                        <span className="text-base-regular">
+                          Pick up at show
+                        </span>
+                      </div>
+                      <span className="justify-self-end text-ui-fg-base">
+                        {hasUpcomingShows
+                          ? convertToLocale({
+                              amount: pickupOption.amount ?? 0,
+                              currency_code: cart?.currency_code,
+                            })
+                          : "No upcoming shows"}
+                      </span>
+                    </Radio>
+                  ) : null}
                 </RadioGroup>
               </div>
             </div>
           </div>
 
-          {showPickupOptions === PICKUP_OPTION_ON && (
+          {pickupSelected && hasUpcomingShows && (
             <div className="grid">
               <div className="flex flex-col">
                 <span className="font-medium txt-medium text-ui-fg-base">
-                  Store
+                  Show
                 </span>
                 <span className="mb-4 text-ui-fg-muted txt-medium">
-                  Choose a store near you
+                  Choose a show and come to our merchandise stand. We will have your order packed and ready.
                 </span>
               </div>
-              <div data-testid="delivery-options-container">
+              <div data-testid="pickup-show-options-container">
                 <div className="pb-8 md:pt-0 pt-2">
                   <RadioGroup
-                    value={shippingMethodId}
-                    onChange={(v) => {
-                      if (v) {
-                        return handleSetShippingMethod(v, "pickup")
+                    value={selectedShow?.id ?? ""}
+                    onChange={(value) => {
+                      if (value) {
+                        return handleSelectShow(value)
                       }
                     }}
                   >
-                    {_pickupMethods?.map((option) => {
+                    {upcomingShows.map((show) => {
+                      const name = show.title || show.venueName || "Show"
+                      const venue =
+                        show.venueName &&
+                        show.venueName.toLowerCase() !== name.toLowerCase()
+                          ? show.venueName
+                          : null
+                      const place = [venue, show.city, show.country]
+                        .filter(Boolean)
+                        .join(", ")
+
                       return (
                         <Radio
-                          key={option.id}
-                          value={option.id}
-                          disabled={option.insufficient_inventory}
-                          data-testid="delivery-option-radio"
+                          key={show.id}
+                          value={show.id}
+                          data-testid="pickup-show-option-radio"
                           className={clx(
                             "flex items-center justify-between text-small-regular cursor-pointer py-4 border rounded-rounded px-8 mb-2 hover:shadow-borders-interactive-with-active",
                             {
                               "border-ui-border-interactive":
-                                option.id === shippingMethodId,
-                              "hover:shadow-brders-none cursor-not-allowed":
-                                option.insufficient_inventory,
+                                show.id === selectedShow?.id,
                             }
                           )}
                         >
-                          <div className="flex items-start gap-x-4">
-                            <MedusaRadio
-                              checked={option.id === shippingMethodId}
-                            />
+                          <div className="flex items-center gap-x-4">
+                            <MedusaRadio checked={show.id === selectedShow?.id} />
                             <div className="flex flex-col">
-                              <span className="text-base-regular">
-                                {option.name}
-                              </span>
+                              <span className="text-base-regular">{name}</span>
                               <span className="text-base-regular text-ui-fg-muted">
-                                {formatAddress(
-                                  (option as unknown as { service_zone?: { fulfillment_set?: { location?: { address: HttpTypes.StoreCartAddress } } } }).service_zone?.fulfillment_set?.location
-                                    ?.address as HttpTypes.StoreCartAddress
-                                )}
+                                {[formatShowWhen(show.datetime), place]
+                                  .filter(Boolean)
+                                  .join(" · ")}
                               </span>
                             </div>
                           </div>
-                          <span className="justify-self-end text-ui-fg-base">
-                            {convertToLocale({
-                              amount: option.amount!,
-                              currency_code: cart?.currency_code,
-                            })}
-                          </span>
                         </Radio>
                       )
                     })}
@@ -397,14 +494,7 @@ const Shipping: React.FC<ShippingProps> = ({
               className="mt"
               onClick={handleSubmit}
               isLoading={isLoading}
-              disabled={
-                !confirmedShippingMethods?.[0] ||
-                !_shippingMethods?.some(
-                  (option) =>
-                    option.id ===
-                    confirmedShippingMethods?.at(-1)?.shipping_option_id
-                )
-              }
+              disabled={!canContinue}
               data-testid="submit-delivery-option-button"
             >
               Continue to payment
@@ -428,6 +518,14 @@ const Shipping: React.FC<ShippingProps> = ({
                     currency_code: cart?.currency_code,
                   })}
                 </Text>
+                {collapsedShow ? (
+                  <Text className="txt-medium text-ui-fg-subtle mt-1">
+                    {formatPickupShow(collapsedShow)}
+                    {collapsedShow.datetime
+                      ? ` · ${formatShowWhen(collapsedShow.datetime)}`
+                      : ""}
+                  </Text>
+                ) : null}
               </div>
             )}
           </div>

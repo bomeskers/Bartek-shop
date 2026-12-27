@@ -21,6 +21,7 @@ export const listCartShippingMethods = async (cartId: string) => {
         method: "GET",
         query: {
           cart_id: cartId,
+          fields: "+type,+type.code,+type.label,+data,+amount",
         },
         headers,
         next,

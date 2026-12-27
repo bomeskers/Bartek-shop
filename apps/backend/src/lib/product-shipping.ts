@@ -110,6 +110,7 @@ export type ShippingOptionPackData = {
   min_weight?: number | string | null
   max_weight?: number | string | null
   destination_countries?: Array<{ iso_2?: string | null } | string> | null
+  pickup_at_show?: boolean | string | null
 }
 
 const INTERNATIONAL_MAILBOX_COUNTRIES = new Set(
@@ -227,6 +228,10 @@ export const optionPackType = (
   data: ShippingOptionPackData | null | undefined
 ): PackType => (data?.pack_type === "mailbox" ? "mailbox" : "parcel")
 
+export const isPickupAtShowOption = (
+  data: ShippingOptionPackData | null | undefined
+) => data?.pickup_at_show === true || data?.pickup_at_show === "true"
+
 const destinationCodes = (
   data: ShippingOptionPackData | null | undefined
 ) =>
@@ -300,6 +305,9 @@ export const optionMatchesCart = (
   items: PackItem[] | null | undefined,
   countryCode?: string | null
 ) => {
+  if (isPickupAtShowOption(data)) {
+    return true
+  }
   const packType = cartPackType(items)
   const wantsMailbox = packType === "mailbox" && countrySupportsMailbox(countryCode)
   if (wantsMailbox) {
@@ -313,11 +321,16 @@ export const filterOptionsForCart = <T extends { data?: ShippingOptionPackData |
   items: PackItem[] | null | undefined,
   countryCode?: string | null
 ) => {
-  const mailbox = options.filter((option) =>
+  const pickup = options.filter((option) => isPickupAtShowOption(option.data))
+  const rest = options.filter((option) => !isPickupAtShowOption(option.data))
+  const mailbox = rest.filter((option) =>
     mailboxOptionFits(option.data, items, countryCode)
   )
   if (cartPackType(items) === "mailbox" && mailbox.length) {
-    return mailbox
+    return [...mailbox, ...pickup]
   }
-  return options.filter((option) => parcelOptionFits(option.data, countryCode))
+  return [
+    ...rest.filter((option) => parcelOptionFits(option.data, countryCode)),
+    ...pickup,
+  ]
 }

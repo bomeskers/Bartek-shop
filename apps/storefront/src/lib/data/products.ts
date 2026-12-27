@@ -2,6 +2,7 @@
 
 import { sdk } from "@lib/config"
 import { OptionValueIds } from "@lib/util/product-option-filters"
+import { DEFAULT_COUNTRY_CODE } from "@lib/util/site"
 import { sortProducts } from "@lib/util/sort-products"
 import { HttpTypes } from "@medusajs/types"
 import { SortOptions } from "@modules/store/components/refinement-list/sort-products"
@@ -29,6 +30,8 @@ export const listProducts = async ({
   nextPage: number | null
   queryParams?: ProductListQueryParams
 }> => {
+  countryCode ??= DEFAULT_COUNTRY_CODE
+
   if (!countryCode && !regionId) {
     throw new Error("Country code or region ID is required")
   }
@@ -114,7 +117,7 @@ export const listProductsWithSort = async ({
   page?: number
   queryParams?: ProductListQueryParams
   sortBy?: SortOptions
-  countryCode: string
+  countryCode?: string
   optionValueIds?: OptionValueIds
 }): Promise<{
   response: { products: HttpTypes.StoreProduct[]; count: number }

@@ -10,7 +10,6 @@ import { Suspense } from "react"
 type ProductTemplateProps = {
   product: HttpTypes.StoreProduct
   region: HttpTypes.StoreRegion
-  countryCode: string
 }
 
 const ProductTemplate = ({ product, region }: ProductTemplateProps) => {

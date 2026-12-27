@@ -5,7 +5,6 @@ import { createCartWithItems, resolveRegion } from "@lib/util/server-cart"
 import { getRequestOrigin } from "@lib/util/site"
 import {
   cartContinueUrl,
-  cartCountryCode,
   parseLineItems,
   toUcpLineItems,
   toUcpProduct,
@@ -110,7 +109,7 @@ export const searchCatalog = async (request: Request, input: Input): Promise<Ucp
     fields: UCP_PRODUCT_FIELDS,
   })
 
-  const base = `${getRequestOrigin(request)}/${resolved.countryCode}/products`
+  const base = `${getRequestOrigin(request)}/products`
   const nextOffset = offset + products.length
 
   return ucpResult(CATALOG_SEARCH, {
@@ -178,7 +177,7 @@ export const lookupCatalog = async (request: Request, input: Input): Promise<Ucp
     product.variants?.forEach((variant) => found.add(variant.id))
   }
 
-  const base = `${getRequestOrigin(request)}/${resolved.countryCode}/products`
+  const base = `${getRequestOrigin(request)}/products`
 
   return ucpResult(CATALOG_LOOKUP, {
     products: Array.from(products.values()).map((product) =>
@@ -375,8 +374,6 @@ const findOrder = async (cartId: string) => {
 
 const toUcpCheckoutBody = async (request: Request, cart: HttpTypes.StoreCart) => {
   const origin = getRequestOrigin(request)
-  const countryCode = cartCountryCode(cart)
-  const base = `${origin}/${countryCode}`
   const address = cart.shipping_address
 
   const missing = [
@@ -426,13 +423,13 @@ const toUcpCheckoutBody = async (request: Request, cart: HttpTypes.StoreCart) =>
         }
       : undefined,
     links: [
-      { type: "terms_of_service", url: `${base}/terms` },
-      { type: "privacy_policy", url: `${base}/privacy` },
-      { type: "refund_policy", url: `${base}/returns` },
-      { type: "shipping_policy", url: `${base}/shipping` },
+      { type: "terms_of_service", url: `${origin}/terms` },
+      { type: "privacy_policy", url: `${origin}/privacy` },
+      { type: "refund_policy", url: `${origin}/returns` },
+      { type: "shipping_policy", url: `${origin}/shipping` },
     ],
     order: order
-      ? { id: order.id, permalink_url: `${base}/order/${order.id}/confirmed` }
+      ? { id: order.id, permalink_url: `${origin}/order/${order.id}/confirmed` }
       : undefined,
     continue_url: isOpen ? cartContinueUrl(origin, cart) : undefined,
     messages: isOpen

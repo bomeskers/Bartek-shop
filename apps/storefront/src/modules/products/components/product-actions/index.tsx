@@ -8,7 +8,7 @@ import { HttpTypes } from "@medusajs/types"
 import { Button } from "@modules/common/components/ui"
 import OptionSelect from "@modules/products/components/product-actions/option-select"
 import { isEqual } from "lodash"
-import { useParams, usePathname } from "next/navigation"
+import { usePathname } from "next/navigation"
 import { FormEvent, ReactNode, useEffect, useMemo, useState } from "react"
 import ProductPrice from "../product-price"
 
@@ -45,8 +45,6 @@ export default function ProductActions({
   const [isUrlVariantApplied, setIsUrlVariantApplied] = useState(false)
   const [isAdding, setIsAdding] = useState(false)
   const [addError, setAddError] = useState<string | null>(null)
-  const countryCode = useParams().countryCode as string
-
   const selectedVariant = useMemo(() => {
     if (!product.variants || product.variants.length === 0) {
       return
@@ -158,7 +156,7 @@ export default function ProductActions({
       body.set("variant_id", selectedVariant.id)
       body.set("quantity", "1")
 
-      const response = await fetch(`/${countryCode}/cart/add`, {
+      const response = await fetch(`/cart/add`, {
         method: "POST",
         body,
         headers: {
@@ -205,7 +203,7 @@ export default function ProductActions({
   return (
     <form
       method="post"
-      action={`/${countryCode}/cart/add`}
+      action="/cart/add"
       onSubmit={handleSubmit}
       className="product-buy"
       {...{

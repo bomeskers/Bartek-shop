@@ -1,6 +1,7 @@
 import { getRelease } from "@lib/content/releases"
 import { getBaseURL } from "@lib/util/env"
 import AnalyticsListener from "@modules/analytics/components/analytics-listener"
+import CursorHydrationFix from "@modules/layout/components/cursor-hydration-fix"
 import GoogleTagManager from "@modules/layout/components/google-tag-manager"
 import PageTransition from "@modules/layout/components/page-transition"
 import { PlayerProvider } from "@modules/music/player-context"
@@ -93,6 +94,7 @@ export default function RootLayout(props: { children: React.ReactNode }) {
     >
       <head>
         <link rel="ucp" href="/.well-known/ucp" />
+        <CursorHydrationFix />
       </head>
       <body className="bg-black font-sans text-[#f4f1ea]">
         <GoogleTagManager />

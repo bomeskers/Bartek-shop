@@ -28,6 +28,7 @@ export default defineMiddlewares({
       matcher: "/store/orders/:id",
       middlewares: [
         allowFields(
+          "metadata",
           "fulfillments",
           "fulfillments.id",
           "fulfillments.data",

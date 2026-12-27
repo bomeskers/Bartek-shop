@@ -198,12 +198,5 @@ export const parseLineItems = (
   return items
 }
 
-export const cartCountryCode = (cart: HttpTypes.StoreCart) =>
-  (
-    cart.shipping_address?.country_code ??
-    cart.region?.countries?.[0]?.iso_2 ??
-    ""
-  ).toLowerCase()
-
 export const cartContinueUrl = (origin: string, cart: HttpTypes.StoreCart) =>
-  `${origin}/${cartCountryCode(cart)}/cart/resume/${cart.id}`
+  `${origin}/cart/resume/${cart.id}`

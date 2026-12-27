@@ -13,6 +13,15 @@ const S3_PATHNAME = process.env.MEDUSA_CLOUD_S3_PATHNAME
  */
 const nextConfig = {
   reactStrictMode: true,
+  async redirects() {
+    return [
+      {
+        source: "/store",
+        destination: "/merch",
+        permanent: true,
+      },
+    ]
+  },
   async headers() {
     return [
       {
@@ -20,7 +29,7 @@ const nextConfig = {
         headers: [{ key: "Link", value: '</.well-known/ucp>; rel="ucp"' }],
       },
       {
-        source: "/:countryCode/products/:handle",
+        source: "/products/:handle",
         headers: [{ key: "Vary", value: "Accept" }],
       },
     ]
@@ -29,13 +38,13 @@ const nextConfig = {
     return {
       beforeFiles: [
         {
-          source: "/:countryCode/products/:handle([^/.]+).md",
-          destination: "/:countryCode/products/:handle/markdown",
+          source: "/products/:handle([^/.]+).md",
+          destination: "/products/:handle/markdown",
         },
         {
-          source: "/:countryCode/products/:handle([^/.]+)",
+          source: "/products/:handle([^/.]+)",
           has: [{ type: "header", key: "accept", value: ".*text/markdown.*" }],
-          destination: "/:countryCode/products/:handle/markdown",
+          destination: "/products/:handle/markdown",
         },
       ],
     }
@@ -54,6 +63,18 @@ const nextConfig = {
       {
         protocol: "http",
         hostname: "localhost",
+      },
+      {
+        protocol: "https",
+        hostname: "app.bartekholland.com",
+      },
+      {
+        protocol: "https",
+        hostname: "bartekholland.com",
+      },
+      {
+        protocol: "https",
+        hostname: "bartek-shop-production.up.railway.app",
       },
       {
         protocol: "https",

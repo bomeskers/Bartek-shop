@@ -23,7 +23,7 @@ const OrderSummary = ({ order }: OrderSummaryProps) => {
       <h2 className="text-base-semi">Order Summary</h2>
       <div className="text-small-regular text-ui-fg-base my-2">
         <div className="flex items-center justify-between text-base-regular text-ui-fg-base mb-2">
-          <span>Subtotal (incl. btw)</span>
+          <span>Subtotal (incl. VAT)</span>
           <span>{getAmount(order.item_total)}</span>
         </div>
         <div className="flex flex-col gap-y-1">

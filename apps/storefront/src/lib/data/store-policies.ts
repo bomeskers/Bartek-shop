@@ -1,9 +1,10 @@
 "use server"
 
 import { getRegionPolicies, StorePolicies } from "@lib/util/store-policies"
+import { DEFAULT_COUNTRY_CODE } from "@lib/util/site"
 import { listRegions } from "./regions"
 
-export const getStorePolicies = async (countryCode: string) => {
+export const getStorePolicies = async (countryCode = DEFAULT_COUNTRY_CODE) => {
   const regions = await listRegions()
   const current = regions.find((region) =>
     region.countries?.some((country) => country.iso_2 === countryCode.toLowerCase())

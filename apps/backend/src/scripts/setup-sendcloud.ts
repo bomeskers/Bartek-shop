@@ -22,6 +22,7 @@ import {
   PRODUCT_SHIPPING,
   STOCK_LOCATION_ADDRESS,
   countrySupportsMailbox,
+  isPickupAtShowOption,
   type PackType,
 } from "../lib/product-shipping"
 import {
@@ -30,6 +31,7 @@ import {
   mapWithConcurrency,
   resolveSendcloudPricingContext,
 } from "../lib/sendcloud-prices"
+import { isPickupAtShowCode } from "../lib/pickup-at-show"
 import { ensureZeroShippingTax } from "../lib/shipping-tax"
 
 const SENDCLOUD_PROVIDER_ID = "sendcloud-fulfillment_sendcloud-fulfillment"
@@ -554,7 +556,12 @@ export default async function setupSendcloud({ container }: ExecArgs) {
   }
 
   const manualOptions = currentOptions.filter(
-    (option) => option.provider_id === "manual_manual"
+    (option) =>
+      option.provider_id === "manual_manual" &&
+      !isPickupAtShowCode(option.type?.code) &&
+      !isPickupAtShowOption(
+        (option.data ?? {}) as { pickup_at_show?: boolean | string | null }
+      )
   )
   if (manualOptions.length) {
     await updateShippingOptionsWorkflow(container).run({

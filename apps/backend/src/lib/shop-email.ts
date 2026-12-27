@@ -1,11 +1,9 @@
-export const DEFAULT_COUNTRY = "nl"
-
 export const storefrontBaseUrl = () =>
   (process.env.STOREFRONT_URL || "http://localhost:8000").replace(/\/$/, "")
 
-export const storefrontPath = (path: string, country = DEFAULT_COUNTRY) => {
+export const storefrontPath = (path: string) => {
   const normalized = path.startsWith("/") ? path : `/${path}`
-  return `${storefrontBaseUrl()}/${country}${normalized}`
+  return `${storefrontBaseUrl()}${normalized}`
 }
 
 export const emailLogoUrl = () =>

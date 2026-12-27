@@ -4,6 +4,7 @@ import {
   CART_UPDATED_EVENT,
   CartUpdatedDetail,
 } from "@lib/util/cart-events"
+import type { Show } from "@lib/data/shows"
 import { HttpTypes } from "@medusajs/types"
 import {
   createContext,
@@ -18,6 +19,7 @@ type CheckoutCartContextValue = {
   setCart: (cart: HttpTypes.StoreCart) => void
   shippingMethods: HttpTypes.StoreCartShippingOption[]
   paymentMethods: { id: string }[]
+  upcomingShows: Show[]
 }
 
 const CheckoutCartContext = createContext<CheckoutCartContextValue | null>(null)
@@ -26,11 +28,13 @@ export const CheckoutCartProvider = ({
   cart: initialCart,
   shippingMethods,
   paymentMethods,
+  upcomingShows,
   children,
 }: {
   cart: HttpTypes.StoreCart
   shippingMethods: HttpTypes.StoreCartShippingOption[]
   paymentMethods: { id: string }[]
+  upcomingShows: Show[]
   children: React.ReactNode
 }) => {
   const [cart, setCart] = useState(initialCart)
@@ -53,8 +57,9 @@ export const CheckoutCartProvider = ({
       setCart,
       shippingMethods,
       paymentMethods,
+      upcomingShows,
     }),
-    [cart, shippingMethods, paymentMethods]
+    [cart, shippingMethods, paymentMethods, upcomingShows]
   )
 
   return (

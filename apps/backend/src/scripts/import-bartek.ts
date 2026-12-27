@@ -31,6 +31,7 @@ import {
   linkSalesChannelsToApiKeyWorkflow,
   linkSalesChannelsToStockLocationWorkflow,
 } from "@medusajs/medusa/core-flows"
+import { ensurePickupAtShow } from "../lib/ensure-pickup-at-show"
 import { DEFAULT_REGION_STORE_POLICIES } from "../lib/region-store-policies"
 import {
   PRODUCT_SHIPPING,
@@ -502,6 +503,8 @@ export default async function importBartek({ container }: ExecArgs) {
       }),
     })
   }
+
+  await ensurePickupAtShow(container, logger)
 
   const response = await fetch(WC_PRODUCTS)
   if (!response.ok) {

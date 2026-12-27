@@ -16,13 +16,13 @@ import Spinner from "@modules/common/icons/spinner"
 import React, { useActionState, useEffect, useState } from "react"
 
 type EditAddressProps = {
-  region: HttpTypes.StoreRegion
+  countries: { iso_2?: string | null; display_name?: string | null }[]
   address: HttpTypes.StoreCustomerAddress
   isActive?: boolean
 }
 
 const EditAddress: React.FC<EditAddressProps> = ({
-  region,
+  countries,
   address,
   isActive = false,
 }) => {
@@ -194,7 +194,7 @@ const EditAddress: React.FC<EditAddressProps> = ({
               />
               <CountrySelect
                 name="country_code"
-                region={region}
+                countries={countries}
                 required
                 autoComplete="country"
                 defaultValue={address.country_code || undefined}

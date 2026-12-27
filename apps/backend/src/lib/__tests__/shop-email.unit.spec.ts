@@ -12,10 +12,10 @@ import { withoutCustomerEmail } from "../sendcloud-email"
 import { extractTracking } from "../sendcloud-tracking"
 
 describe("shop email helpers", () => {
-  it("builds storefront links with the default country", () => {
+  it("builds storefront links without a country prefix", () => {
     process.env.STOREFRONT_URL = "http://localhost:8000"
     expect(storefrontPath("/verify-account?token=abc")).toBe(
-      "http://localhost:8000/nl/verify-account?token=abc"
+      "http://localhost:8000/verify-account?token=abc"
     )
   })
 

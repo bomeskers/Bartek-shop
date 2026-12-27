@@ -31,7 +31,7 @@ const CartTotals: React.FC<CartTotalsProps> = ({ totals, shippingLabel }) => {
     <div className="cart-totals">
       <div className="flex flex-col gap-y-2 txt-medium text-ui-fg-subtle ">
         <div className="flex items-center justify-between">
-          <span>Subtotal (incl. btw)</span>
+          <span>Subtotal (incl. VAT)</span>
           <span data-testid="cart-subtotal" data-value={item_total || 0}>
             {convertToLocale({ amount: item_total ?? 0, currency_code })}
           </span>

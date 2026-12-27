@@ -1,17 +1,12 @@
 import { sdk } from "@lib/config"
-import { listRegions } from "@lib/data/regions"
-import {
-  DEFAULT_COUNTRY_CODE,
-  getSiteOrigin,
-  listCountryCodes,
-} from "@lib/util/site"
+import { getSiteOrigin } from "@lib/util/site"
 import type { MetadataRoute } from "next"
 
 export const dynamic = "force-dynamic"
 
 const STATIC_PATHS = [
   "",
-  "/store",
+  "/merch",
   "/shipping",
   "/returns",
   "/terms",
@@ -36,14 +31,12 @@ async function listAll<T>(fetchPage: (offset: number) => Promise<Page<T>>) {
 type Entry = { handle?: string | null; updated_at?: string | Date | null }
 
 type Catalog = {
-  regions: { countries?: { iso_2?: string | null }[] | null }[]
   products: Entry[]
   categories: Entry[]
   collections: Entry[]
 }
 
 const emptyCatalog = (): Catalog => ({
-  regions: [],
   products: [],
   categories: [],
   collections: [],
@@ -53,8 +46,7 @@ async function loadCatalog(): Promise<Catalog> {
   const query = { fields: "handle,updated_at", limit: PAGE_SIZE }
 
   try {
-    const [regions, products, categories, collections] = await Promise.all([
-      listRegions(),
+    const [products, categories, collections] = await Promise.all([
       listAll<Entry>((offset) =>
         sdk.store.product
           .list({ ...query, offset })
@@ -72,7 +64,7 @@ async function loadCatalog(): Promise<Catalog> {
       ),
     ])
 
-    return { regions, products, categories, collections }
+    return { products, categories, collections }
   } catch {
     return emptyCatalog()
   }
@@ -80,25 +72,20 @@ async function loadCatalog(): Promise<Catalog> {
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [origin, catalog] = await Promise.all([getSiteOrigin(), loadCatalog()])
-  const { regions, products, categories, collections } = catalog
-  const countryCodes = listCountryCodes(regions)
-  const codes = countryCodes.length ? countryCodes : [DEFAULT_COUNTRY_CODE]
+  const { products, categories, collections } = catalog
 
-  const toEntries = (base: string, prefix: string, items: Entry[]) =>
+  const toEntries = (prefix: string, items: Entry[]) =>
     items
       .filter((item) => item.handle)
       .map((item) => ({
-        url: `${base}/${prefix}/${item.handle}`,
+        url: `${origin}/${prefix}/${item.handle}`,
         lastModified: item.updated_at ? new Date(item.updated_at) : undefined,
       }))
 
-  return codes.flatMap((countryCode) => {
-    const base = `${origin}/${countryCode}`
-    return [
-      ...STATIC_PATHS.map((path) => ({ url: `${base}${path}` })),
-      ...toEntries(base, "products", products),
-      ...toEntries(base, "categories", categories),
-      ...toEntries(base, "collections", collections),
-    ]
-  })
+  return [
+    ...STATIC_PATHS.map((path) => ({ url: `${origin}${path || "/"}` })),
+    ...toEntries("products", products),
+    ...toEntries("categories", categories),
+    ...toEntries("collections", collections),
+  ]
 }

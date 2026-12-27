@@ -4,6 +4,7 @@ import {
   catalogWeightKg,
   countrySupportsMailbox,
   effectivePackType,
+  filterOptionsForCart,
   optionMatchesCart,
   PRODUCT_SHIPPING,
   shippingOptionsContextFromCart,
@@ -141,6 +142,43 @@ describe("optionMatchesCart", () => {
         "nl"
       )
     ).toBe(true)
+  })
+
+  it("keeps pick up at show for mailbox and parcel carts", () => {
+    expect(
+      optionMatchesCart({ pickup_at_show: true }, [item("bartek-t-shirt")], "nl")
+    ).toBe(true)
+    expect(
+      optionMatchesCart(
+        { pickup_at_show: true },
+        [item("bartek-bartek-12-vinyl")],
+        "us"
+      )
+    ).toBe(true)
+  })
+
+  it("keeps pick up at show when filtering mailbox and parcel options", () => {
+    const pickup = { id: "pickup", data: { pickup_at_show: true } }
+    const mailbox = {
+      id: "mailbox",
+      data: { pack_type: "mailbox", min_weight: 101, max_weight: 200 },
+    }
+    const parcel = { id: "parcel", data: { pack_type: "parcel" } }
+
+    expect(
+      filterOptionsForCart(
+        [pickup, mailbox, parcel],
+        [item("bartek-t-shirt")],
+        "nl"
+      ).map((option) => option.id)
+    ).toEqual(["mailbox", "pickup"])
+    expect(
+      filterOptionsForCart(
+        [pickup, mailbox, parcel],
+        [item("bartek-bartek-12-vinyl")],
+        "nl"
+      ).map((option) => option.id)
+    ).toEqual(["parcel", "pickup"])
   })
 
   it("hides parcel options that do not cover the destination country", () => {

@@ -2,16 +2,15 @@ import { clx } from "@modules/common/components/ui"
 import Form from "next/form"
 
 type SearchFormProps = {
-  countryCode: string
   defaultValue?: string
   className?: string
 }
 
 /** Client navigation with a native GET fallback for browsers without JS. */
-const SearchForm = ({ countryCode, defaultValue, className }: SearchFormProps) => (
+const SearchForm = ({ defaultValue, className }: SearchFormProps) => (
   <Form
     role="search"
-    action={`/${countryCode}/search`}
+    action="/search"
     className={clx("flex gap-2", className)}
     {...{
       toolname: "search_products",

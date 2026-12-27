@@ -38,6 +38,7 @@ export const sendOrderConfirmationWorkflow = createWorkflow(
         "items.*",
         "shipping_address.*",
         "shipping_methods.*",
+        "metadata",
       ],
       filters: { id: input.id },
       options: { throwIfKeyNotFound: true },

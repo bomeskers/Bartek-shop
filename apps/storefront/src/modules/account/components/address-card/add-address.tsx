@@ -13,9 +13,9 @@ import Input from "@modules/common/components/input"
 import Modal from "@modules/common/components/modal"
 
 const AddAddress = ({
-  region,
+  countries,
 }: {
-  region: HttpTypes.StoreRegion
+  countries: { iso_2?: string | null; display_name?: string | null }[]
   addresses: HttpTypes.StoreCustomerAddress[]
 }) => {
   const [successState, setSuccessState] = useState(false)
@@ -120,7 +120,7 @@ const AddAddress = ({
                 data-testid="state-input"
               />
               <CountrySelect
-                region={region}
+                countries={countries}
                 name="country_code"
                 required
                 autoComplete="country"

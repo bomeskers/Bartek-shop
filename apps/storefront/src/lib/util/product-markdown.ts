@@ -9,15 +9,12 @@ export const renderProductMarkdown = ({
   product,
   region,
   origin,
-  countryCode,
 }: {
   product: HttpTypes.StoreProduct
   region: HttpTypes.StoreRegion
   origin: string
-  countryCode: string
 }) => {
-  const base = `${origin}/${countryCode}`
-  const productUrl = `${base}/products/${product.handle}`
+  const productUrl = `${origin}/products/${product.handle}`
   const currency = region.currency_code
   const policies = getRegionPolicies(region)
   const optionTitles = new Map(
@@ -65,15 +62,15 @@ ${variantRows.join("\n")}
 
 ## Buy
 
-- Add to cart: POST \`variant_id={variant_id}&quantity={n}\` (form-encoded) to ${base}/cart/add
-- Checkout link: ${origin}/buy/{variant_id}:{quantity}?context/address_country=${countryCode.toUpperCase()}
+- Add to cart: POST \`variant_id={variant_id}&quantity={n}\` (form-encoded) to ${origin}/cart/add
+- Checkout link: ${origin}/buy/{variant_id}:{quantity}
 
 ## Policies
 
-- [Shipping information](${base}/shipping)
-- [Return policy](${base}/returns)
-- [Terms of service](${base}/terms)
-- [Privacy policy](${base}/privacy)
-- [Contact](${base}/contact)
+- [Shipping information](${origin}/shipping)
+- [Return policy](${origin}/returns)
+- [Terms of service](${origin}/terms)
+- [Privacy policy](${origin}/privacy)
+- [Contact](${origin}/contact)
 `
 }

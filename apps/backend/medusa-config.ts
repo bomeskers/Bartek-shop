@@ -197,6 +197,10 @@ const mailchimpModule =
       ]
     : []
 
+const backendUrl = (
+  process.env.MEDUSA_BACKEND_URL || "http://localhost:9000"
+).replace(/\/$/, "")
+
 const fileModule = s3Bucket
   ? [
       {
@@ -224,7 +228,24 @@ const fileModule = s3Bucket
         },
       },
     ]
-  : []
+  : [
+      {
+        resolve: "@medusajs/medusa/file",
+        options: {
+          providers: [
+            {
+              resolve: "@medusajs/medusa/file-local",
+              id: "local",
+              options: {
+                // Default is localhost, which breaks admin and storefront
+                // image URLs on the deployed backend.
+                backend_url: `${backendUrl}/static`,
+              },
+            },
+          ],
+        },
+      },
+    ]
 
 module.exports = defineConfig({
   projectConfig: {

@@ -4,7 +4,13 @@ import React, { useState } from "react"
 import CountrySelect from "../country-select"
 import ProvinceField from "../province-field"
 
-const BillingAddress = ({ cart }: { cart: HttpTypes.StoreCart | null }) => {
+const BillingAddress = ({
+  cart,
+  countries,
+}: {
+  cart: HttpTypes.StoreCart | null
+  countries: { iso_2?: string | null; display_name?: string | null }[]
+}) => {
   const [formData, setFormData] = useState<Record<string, string>>({
     "billing_address.first_name": cart?.billing_address?.first_name || "",
     "billing_address.last_name": cart?.billing_address?.last_name || "",
@@ -89,7 +95,7 @@ const BillingAddress = ({ cart }: { cart: HttpTypes.StoreCart | null }) => {
         <CountrySelect
           name="billing_address.country_code"
           autoComplete="country"
-          region={cart?.region}
+          countries={countries}
           value={formData["billing_address.country_code"]}
           onChange={handleChange}
           required

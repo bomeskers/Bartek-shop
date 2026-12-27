@@ -1,4 +1,9 @@
 import { convertToLocale } from "@lib/util/money"
+import {
+  formatPickupShow,
+  isPickupOrder,
+  pickupShowFromMetadata,
+} from "@lib/util/pickup-at-show"
 import { HttpTypes } from "@medusajs/types"
 import { Heading, Text } from "@modules/common/components/ui"
 
@@ -45,7 +50,28 @@ const trackingLinks = (order: HttpTypes.StoreOrder) => {
   return links
 }
 
+const formatShowWhen = (datetime: string) => {
+  const date = new Date(datetime)
+  if (Number.isNaN(date.getTime())) {
+    return datetime
+  }
+  return date.toLocaleString("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  })
+}
+
 const ShippingDetails = ({ order }: ShippingDetailsProps) => {
+  const pickupShow = pickupShowFromMetadata(order.metadata)
+  const pickup = isPickupOrder(
+    order.metadata,
+    (order.shipping_methods?.[0] as { name?: string } | undefined)?.name
+  )
+
   return (
     <div>
       <Heading
@@ -60,23 +86,38 @@ const ShippingDetails = ({ order }: ShippingDetailsProps) => {
           data-testid="shipping-address-summary"
         >
           <Text className="txt-medium-plus text-ui-fg-base mb-1">
-            Shipping Address
+            {pickup ? "Pick up at show" : "Shipping Address"}
           </Text>
-          <Text className="txt-medium text-ui-fg-subtle">
-            {order.shipping_address?.first_name}{" "}
-            {order.shipping_address?.last_name}
-          </Text>
-          <Text className="txt-medium text-ui-fg-subtle">
-            {order.shipping_address?.address_1}{" "}
-            {order.shipping_address?.address_2}
-          </Text>
-          <Text className="txt-medium text-ui-fg-subtle">
-            {order.shipping_address?.postal_code},{" "}
-            {order.shipping_address?.city}
-          </Text>
-          <Text className="txt-medium text-ui-fg-subtle">
-            {order.shipping_address?.country_code?.toUpperCase()}
-          </Text>
+          {pickup && pickupShow ? (
+            <>
+              <Text className="txt-medium text-ui-fg-subtle">
+                {formatPickupShow(pickupShow)}
+              </Text>
+              {pickupShow.datetime ? (
+                <Text className="txt-medium text-ui-fg-subtle">
+                  {formatShowWhen(pickupShow.datetime)}
+                </Text>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <Text className="txt-medium text-ui-fg-subtle">
+                {order.shipping_address?.first_name}{" "}
+                {order.shipping_address?.last_name}
+              </Text>
+              <Text className="txt-medium text-ui-fg-subtle">
+                {order.shipping_address?.address_1}{" "}
+                {order.shipping_address?.address_2}
+              </Text>
+              <Text className="txt-medium text-ui-fg-subtle">
+                {order.shipping_address?.postal_code},{" "}
+                {order.shipping_address?.city}
+              </Text>
+              <Text className="txt-medium text-ui-fg-subtle">
+                {order.shipping_address?.country_code?.toUpperCase()}
+              </Text>
+            </>
+          )}
         </div>
 
         <div

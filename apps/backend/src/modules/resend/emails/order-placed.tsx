@@ -7,6 +7,7 @@ import {
   Section,
   Text,
 } from "react-email"
+import { pickupShowFromMetadata } from "../../../lib/pickup-at-show"
 import { formatMoney } from "../../../lib/shop-email"
 import {
   EmailLayout,
@@ -56,6 +57,7 @@ export type OrderPlacedEmailProps = {
       name?: string | null
       total?: number | null
     }> | null
+    metadata?: Record<string, unknown> | null
   }
   order_url: string
 }
@@ -86,6 +88,7 @@ export const OrderPlacedEmail = ({
   const orderDate = formatOrderDate(order.created_at)
   const money = (amount?: number | null) =>
     formatMoney(Number(amount ?? 0), currency)
+  const pickupShow = pickupShowFromMetadata(order.metadata)
 
   return (
     <EmailLayout preview={`Thank you for your order from BARTEK`}>
@@ -105,8 +108,9 @@ export const OrderPlacedEmail = ({
         </Text>
       ) : null}
       <Text style={emailTextStyle}>
-        We are getting your order ready to be shipped. We will notify you when
-        it has been sent.
+        {pickupShow
+          ? "We are getting your order ready for pickup at the show below."
+          : "We are getting your order ready to be shipped. We will notify you when it has been sent."}
       </Text>
 
       <Heading
@@ -326,7 +330,33 @@ export const OrderPlacedEmail = ({
         </Row>
       </Section>
 
-      {order.shipping_address ? (
+      {pickupShow ? (
+        <Section style={{ marginTop: "32px" }}>
+          <Heading as="h2" style={emailSectionHeadingStyle}>
+            Pick up at show
+          </Heading>
+          {pickupShow.title ? (
+            <Text style={{ ...emailTextStyle, margin: "0 0 4px" }}>
+              {pickupShow.title}
+            </Text>
+          ) : null}
+          {pickupShow.venue ? (
+            <Text style={{ ...emailTextStyle, margin: "0 0 4px" }}>
+              {pickupShow.venue}
+            </Text>
+          ) : null}
+          {pickupShow.city || pickupShow.country ? (
+            <Text style={{ ...emailTextStyle, margin: "0 0 4px" }}>
+              {[pickupShow.city, pickupShow.country].filter(Boolean).join(", ")}
+            </Text>
+          ) : null}
+          {pickupShow.datetime ? (
+            <Text style={{ ...emailTextStyle, margin: 0 }}>
+              {pickupShow.datetime.replace("T", " ")}
+            </Text>
+          ) : null}
+        </Section>
+      ) : order.shipping_address ? (
         <Section style={{ marginTop: "32px" }}>
           <Heading as="h2" style={emailSectionHeadingStyle}>
             Shipping Address

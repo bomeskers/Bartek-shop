@@ -55,3 +55,24 @@ yarn-error.log*
 ehthumbs.db
 Thumbs.db
 **/.DS_Store
+
+# skills:start
+/.agents/skills/building-admin-dashboard-customizations
+/.agents/skills/building-storefronts
+/.agents/skills/building-with-medusa
+/.agents/skills/creating-internal-agents
+/.agents/skills/db-generate
+/.agents/skills/db-migrate
+/.agents/skills/learning-medusa
+/.agents/skills/mcloud-auth
+/.agents/skills/mcloud-deployments
+/.agents/skills/mcloud-environments
+/.agents/skills/mcloud-local
+/.agents/skills/mcloud-logs
+/.agents/skills/mcloud-organizations
+/.agents/skills/mcloud-projects
+/.agents/skills/mcloud-variables
+/.agents/skills/new-user
+/.agents/skills/storefront-best-practices
+/.agents/skills/using-medusa-cloud
+# skills:end

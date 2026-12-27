@@ -1,5 +1,6 @@
 import { listProductsWithSort } from "@lib/data/products"
-import { getRegion } from "@lib/data/regions"
+import { getDefaultRegion } from "@lib/data/regions"
+import { DEFAULT_COUNTRY_CODE } from "@lib/util/site"
 import { OptionValueIds } from "@lib/util/product-option-filters"
 import ProductPreview from "@modules/products/components/product-preview"
 import { Pagination } from "@modules/store/components/pagination"
@@ -21,7 +22,6 @@ export default async function PaginatedProducts({
   collectionId,
   categoryId,
   productsIds,
-  countryCode,
   optionValueIds,
 }: {
   sortBy?: SortOptions
@@ -29,7 +29,6 @@ export default async function PaginatedProducts({
   collectionId?: string
   categoryId?: string
   productsIds?: string[]
-  countryCode: string
   optionValueIds?: OptionValueIds
 }) {
   const queryParams: PaginatedProductsParams = {
@@ -52,7 +51,7 @@ export default async function PaginatedProducts({
     queryParams["order"] = "created_at"
   }
 
-  const region = await getRegion(countryCode)
+  const region = await getDefaultRegion()
 
   if (!region) {
     return null
@@ -64,7 +63,7 @@ export default async function PaginatedProducts({
     page,
     queryParams,
     sortBy,
-    countryCode,
+    countryCode: DEFAULT_COUNTRY_CODE,
     optionValueIds,
   })
 

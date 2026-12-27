@@ -329,7 +329,7 @@ const CartDropdown = ({
                       <div className="flex items-center justify-between gap-3">
                         <span className="text-ui-fg-base font-semibold">
                           Subtotal{" "}
-                          <span className="font-normal">(incl. btw)</span>
+                          <span className="font-normal">(incl. VAT)</span>
                         </span>
                         <span
                           className="text-large-semi"

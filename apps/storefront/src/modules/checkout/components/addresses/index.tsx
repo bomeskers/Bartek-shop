@@ -17,9 +17,11 @@ import { SubmitButton } from "../submit-button"
 const Addresses = ({
   cart,
   customer,
+  countries,
 }: {
   cart: HttpTypes.StoreCart | null
   customer: HttpTypes.StoreCustomer | null
+  countries: { iso_2?: string | null; display_name?: string | null }[]
 }) => {
   const searchParams = useSearchParams()
   const router = useRouter()
@@ -69,6 +71,7 @@ const Addresses = ({
               checked={sameAsBilling}
               onChange={toggleSameAsBilling}
               cart={cart}
+              countries={countries}
             />
 
             {!sameAsBilling && (
@@ -80,7 +83,7 @@ const Addresses = ({
                   Billing address
                 </Heading>
 
-                <BillingAddress cart={cart} />
+                <BillingAddress cart={cart} countries={countries} />
               </div>
             )}
             <SubmitButton className="mt-6" data-testid="submit-address-button">

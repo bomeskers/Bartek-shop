@@ -81,7 +81,7 @@ describe("Resend notification provider", () => {
       to: "fan@example.com",
       channel: "email",
       template: "email-verification",
-      data: { verification_url: "http://localhost:8000/nl/verify-account" },
+      data: { verification_url: "http://localhost:8000/verify-account" },
     })
 
     expect(send).toHaveBeenCalledWith(

@@ -22,7 +22,7 @@ export default async function previewShopEmails({ container }: ExecArgs) {
   const files: Record<string, string> = {
     "order-placed.html": await render(
       OrderPlacedEmail({
-        order_url: "http://localhost:8000/nl/order/order_preview/confirmed",
+        order_url: "http://localhost:8000/order/order_preview/confirmed",
         order: {
           id: "order_preview",
           display_id: 12,
@@ -113,7 +113,7 @@ export default async function previewShopEmails({ container }: ExecArgs) {
     "order-shipped.html": await render(
       OrderShippedEmail({
         display_id: 12,
-        order_url: "http://localhost:8000/nl/order/order_preview/confirmed",
+        order_url: "http://localhost:8000/order/order_preview/confirmed",
         tracking_number: "3SBARTEK1234567",
         tracking_url: "https://jouw.postnl.nl/track-and-trace/3SBARTEK1234567",
         carrier: "PostNL",
@@ -122,13 +122,13 @@ export default async function previewShopEmails({ container }: ExecArgs) {
     "email-verification.html": await render(
       EmailVerificationEmail({
         verification_url:
-          "http://localhost:8000/nl/verify-account?token=preview",
+          "http://localhost:8000/verify-account?token=preview",
       })
     ),
     "password-reset.html": await render(
       PasswordResetEmail({
         reset_url:
-          "http://localhost:8000/nl/reset-password?token=preview&email=fan@example.com",
+          "http://localhost:8000/reset-password?token=preview&email=fan@example.com",
       })
     ),
   }

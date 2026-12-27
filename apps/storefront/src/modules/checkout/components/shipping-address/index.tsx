@@ -15,11 +15,13 @@ import ProvinceField from "../province-field"
 const ShippingAddress = ({
   customer,
   cart,
+  countries,
   checked,
   onChange,
 }: {
   customer: HttpTypes.StoreCustomer | null
   cart: HttpTypes.StoreCart | null
+  countries: { iso_2?: string | null; display_name?: string | null }[]
   checked: boolean
   onChange: () => void
 }) => {
@@ -39,17 +41,16 @@ const ShippingAddress = ({
     isNewsletterOptIn(cart?.metadata)
   )
 
-  const countriesInRegion = useMemo(
-    () => cart?.region?.countries?.map((c) => c.iso_2),
-    [cart?.region]
+  const shippableCountries = useMemo(
+    () => countries.map((country) => country.iso_2),
+    [countries]
   )
-  // check if customer has saved addresses that are in the current region
   const addressesInRegion = useMemo(
     () =>
       customer?.addresses.filter(
-        (a) => a.country_code && countriesInRegion?.includes(a.country_code)
+        (a) => a.country_code && shippableCountries.includes(a.country_code)
       ),
-    [customer?.addresses, countriesInRegion]
+    [customer?.addresses, shippableCountries]
   )
 
   const setFormAddress = (
@@ -183,7 +184,7 @@ const ShippingAddress = ({
         <CountrySelect
           name="shipping_address.country_code"
           autoComplete="country"
-          region={cart?.region}
+          countries={countries}
           value={formData["shipping_address.country_code"]}
           onChange={handleChange}
           required

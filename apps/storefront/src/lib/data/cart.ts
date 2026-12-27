@@ -1,9 +1,16 @@
 "use server"
 
 import { sdk } from "@lib/config"
+import { isManual, isStripeLike } from "@lib/constants"
 import medusaError from "@lib/util/medusa-error"
 import { NEWSLETTER_OPT_IN_KEY } from "@lib/util/newsletter"
+import {
+  pickupShowMetadata,
+  type PickupShow,
+} from "@lib/util/pickup-at-show"
+import { DEFAULT_COUNTRY_CODE } from "@lib/util/site"
 import { HttpTypes } from "@medusajs/types"
+import { listCartPaymentMethods } from "./payment"
 import { revalidateTag } from "next/cache"
 import { redirect } from "next/navigation"
 import { cache } from "react"
@@ -15,8 +22,8 @@ import {
   removeCartId,
   setCartId,
 } from "./cookies"
-import { getRegion } from "./regions"
 import { getLocale } from "./locale-actions"
+import { getDefaultRegion, getRegion } from "./regions"
 
 /**
  * Retrieves a cart by its ID. If no ID is provided, it will use the cart ID from the cookies.
@@ -112,8 +119,8 @@ const retrieveUiCart = async (cartId?: string) => {
     .catch(() => null)
 }
 
-export async function getOrSetCart(countryCode: string) {
-  const region = await getRegion(countryCode)
+export async function getOrSetCart(countryCode = DEFAULT_COUNTRY_CODE) {
+  const region = (await getRegion(countryCode)) ?? (await getDefaultRegion())
 
   if (!region) {
     throw new Error(`Region not found for country code: ${countryCode}`)
@@ -171,14 +178,49 @@ export async function updateCart(data: HttpTypes.StoreUpdateCart) {
     .catch(medusaError)
 }
 
+export async function setPickupShow(show: PickupShow | null) {
+  const cartId = await getCartId()
+
+  if (!cartId) {
+    throw new Error("No existing cart found, please create one before updating")
+  }
+
+  const cart = await retrieveCart(cartId, "id,metadata")
+  if (!cart) {
+    throw new Error("Could not load the cart when saving the pickup show")
+  }
+
+  const headers = {
+    ...(await getAuthHeaders()),
+  }
+
+  return sdk.store.cart
+    .update(
+      cartId,
+      {
+        metadata: {
+          ...(cart.metadata ?? {}),
+          ...pickupShowMetadata(show),
+        },
+      },
+      { fields: CHECKOUT_CART_FIELDS },
+      headers
+    )
+    .then(async ({ cart: updatedCart }: { cart: HttpTypes.StoreCart }) => {
+      await markCartCachesStale()
+      return updatedCart
+    })
+    .catch(medusaError)
+}
+
 export async function addToCart({
   variantId,
   quantity,
-  countryCode,
+  countryCode = DEFAULT_COUNTRY_CODE,
 }: {
   variantId: string
   quantity: number
-  countryCode: string
+  countryCode?: string
 }) {
   if (!variantId) {
     throw new Error("Missing variant ID when adding to cart")
@@ -317,7 +359,7 @@ export async function setShippingMethod({
     )
     .then(async ({ cart }: { cart: HttpTypes.StoreCart }) => {
       await markCartCachesStale()
-      return cart
+      return ensureCheckoutPaymentSession(cart)
     })
     .catch(medusaError)
 }
@@ -343,6 +385,52 @@ export async function initiatePaymentSession(
       return updatedCart
     })
     .catch(medusaError)
+}
+
+const hasPendingStripeSession = (cart: HttpTypes.StoreCart) => {
+  return Boolean(
+    cart.payment_collection?.payment_sessions?.some(
+      (session) =>
+        session.status === "pending" && isStripeLike(session.provider_id)
+    )
+  )
+}
+
+const canStartCheckoutPayment = (cart: HttpTypes.StoreCart) => {
+  return Boolean(
+    cart.email &&
+      cart.shipping_address?.address_1 &&
+      (cart.shipping_methods?.length ?? 0) > 0
+  )
+}
+
+export async function ensureCheckoutPaymentSession(
+  cart: HttpTypes.StoreCart
+) {
+  if (!canStartCheckoutPayment(cart) || hasPendingStripeSession(cart)) {
+    return cart
+  }
+
+  const paymentMethods = await listCartPaymentMethods(cart.region?.id ?? "")
+  const availableMethods = (paymentMethods ?? []).filter(
+    (method) => !isManual(method.id)
+  )
+  const onlyStripe =
+    availableMethods.length === 1 && isStripeLike(availableMethods[0].id)
+      ? availableMethods[0].id
+      : null
+
+  if (!onlyStripe) {
+    return cart
+  }
+
+  try {
+    return await initiatePaymentSession(cart, {
+      provider_id: onlyStripe,
+    })
+  } catch {
+    return cart
+  }
 }
 
 export async function applyPromotions(codes: string[]) {
@@ -430,12 +518,21 @@ export async function setAddresses(currentState: unknown, formData: FormData) {
       throw new Error("No existing cart found when setting addresses")
     }
 
-    const cart = await retrieveCart(cartId, "id,metadata")
+    const cart = await retrieveCart(cartId, "id,metadata,region_id")
     if (!cart) {
       throw new Error("Could not load the cart when setting addresses")
     }
 
+    const shippingCountry = String(
+      formData.get("shipping_address.country_code") ?? ""
+    ).toLowerCase()
+    const region = await getRegion(shippingCountry)
+    if (!region) {
+      throw new Error("This store does not ship to the selected country")
+    }
+
     const data = {
+      region_id: region.id,
       shipping_address: {
         first_name: formData.get("shipping_address.first_name"),
         last_name: formData.get("shipping_address.last_name"),
@@ -476,9 +573,7 @@ export async function setAddresses(currentState: unknown, formData: FormData) {
     return e instanceof Error ? e.message : "Could not save the addresses"
   }
 
-  redirect(
-    `/${formData.get("shipping_address.country_code")}/checkout?step=delivery`
-  )
+  redirect("/checkout?step=delivery")
 }
 
 /**
@@ -507,14 +602,11 @@ export async function placeOrder(cartId?: string) {
     .catch(medusaError)
 
   if (cartRes?.type === "order") {
-    const countryCode =
-      cartRes.order.shipping_address?.country_code?.toLowerCase()
-
     const orderCacheTag = await getCacheTag("orders")
     revalidateTag(orderCacheTag, { expire: 0 })
 
     removeCartId()
-    redirect(`/${countryCode}/order/${cartRes?.order.id}/confirmed`)
+    redirect(`/order/${cartRes?.order.id}/confirmed`)
   }
 
   return cartRes.cart
@@ -545,7 +637,7 @@ export async function updateRegion(countryCode: string, currentPath: string) {
   const productsCacheTag = await getCacheTag("products")
   revalidateTag(productsCacheTag, { expire: 0 })
 
-  redirect(`/${countryCode}${currentPath}`)
+  redirect(currentPath || "/")
 }
 
 export async function listCartOptions() {

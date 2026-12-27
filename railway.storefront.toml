@@ -8,6 +8,6 @@ buildCommand = "pnpm --filter @dtc/storefront build"
 
 [deploy]
 startCommand = "pnpm --filter @dtc/storefront start"
-healthcheckPath = "/nl"
+healthcheckPath = "/"
 healthcheckTimeout = 300
 restartPolicyType = "ON_FAILURE"

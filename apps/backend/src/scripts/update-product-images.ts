@@ -9,8 +9,8 @@ import { updateProductsWorkflow } from "@medusajs/medusa/core-flows"
 
 const PRODUCT_IMAGES: Record<string, string[]> = {
   "bartek-sunken-eyes-summertime-7-vinyl": ["sunken-eyes.jpg"],
-  "bartek-t-shirt-copy": ["tshirt-white.png"],
-  "bartek-t-shirt": ["tshirt-black.png"],
+  "bartek-t-shirt-copy": ["tshirt-white.png", "tshirt-white-2.png"],
+  "bartek-t-shirt": ["tshirt-black.png", "tshirt-black-2.png"],
   "bartek-lighter": ["lighter.png"],
   "bartek-bartek-12-vinyl": ["vinyl-12.jpg"],
   "beach-ep-cassette": ["cassette-1.jpg", "cassette-2.jpg", "cassette-3.jpg"],
