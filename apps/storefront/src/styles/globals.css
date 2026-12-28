@@ -1242,6 +1242,22 @@ html:has(.commerce-page) body {
   margin-top: 0.75rem;
 }
 
+.commerce-page .checkout-summary :is(.text-rose-500, .text-rose-500 span),
+.commerce-page .checkout-summary [data-testid="discount-error-message"],
+.commerce-page .checkout-summary [data-testid="discount-error-message"] span {
+  color: #fff4d6;
+}
+
+.commerce-page .checkout-summary [data-testid="discount-success-message"] {
+  color: var(--paper);
+}
+
+.commerce-page .checkout-summary [data-testid="discount-row"],
+.commerce-page .checkout-summary [data-testid="discount-row"] span,
+.commerce-page .checkout-summary [data-testid="discount-code"] {
+  color: var(--paper);
+}
+
 .commerce-page .checkout-summary :is(.border-gray-200, .border-grey-20, .border-b),
 .checkout-summary [data-testid="product-row"] {
   border-color: var(--checkout-summary-line);
@@ -4401,5 +4417,14 @@ html:not(.menu-open) div:has(> .video-stage) .header-tools__cart:hover {
   .video-stage *,
   .video-stage *::after {
     transition: none !important;
+  }
+}
+
+/* iOS Safari zooms the page when a focused field is under 16px. */
+@media (max-width: 899px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="button"]):not([type="submit"]):not([type="reset"]),
+  select,
+  textarea {
+    font-size: 16px;
   }
 }

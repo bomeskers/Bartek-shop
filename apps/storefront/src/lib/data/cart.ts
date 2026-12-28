@@ -34,10 +34,10 @@ import { listShows } from "./shows"
  * @returns The cart object if found, or null if not found.
  */
 const STORE_CART_FIELDS =
-  "*items, *region, *items.product, *items.variant, *items.thumbnail, *items.metadata, metadata, +items.total, +items.original_total, +item_total, +item_subtotal, +item_tax_total, +shipping_total, +tax_total, +discount_total, +total, *promotions, *shipping_address, *billing_address, email, currency_code, customer_id, *shipping_methods, +shipping_methods.name, +shipping_methods.amount, +shipping_methods.total, +shipping_methods.is_tax_inclusive, +shipping_methods.shipping_option_id, *payment_collection.payment_sessions"
+  "*items, *region, *items.product, *items.variant, *items.thumbnail, *items.metadata, *items.adjustments, metadata, +items.total, +items.original_total, +item_total, +item_subtotal, +item_tax_total, +shipping_total, +tax_total, +discount_total, +total, *promotions, promotions.application_method.value, promotions.application_method.type, promotions.application_method.currency_code, *shipping_address, *billing_address, email, currency_code, customer_id, *shipping_methods, +shipping_methods.name, +shipping_methods.amount, +shipping_methods.total, +shipping_methods.is_tax_inclusive, +shipping_methods.shipping_option_id, *payment_collection.payment_sessions"
 
 const CHECKOUT_CART_FIELDS =
-  "id,email,metadata,currency_code,customer_id,region_id,*region,*region.countries,*items,*items.variant,*items.variant.product,*items.thumbnail,+items.total,+items.original_total,+item_total,+item_subtotal,+item_tax_total,+shipping_total,+tax_total,+discount_total,+total,*promotions,*shipping_address,*billing_address,*shipping_methods,+shipping_methods.name,+shipping_methods.amount,+shipping_methods.total,+shipping_methods.is_tax_inclusive,+shipping_methods.shipping_option_id,*payment_collection,*payment_collection.payment_sessions"
+  "id,email,metadata,currency_code,customer_id,region_id,*region,*region.countries,*items,*items.variant,*items.variant.product,*items.thumbnail,*items.adjustments,+items.total,+items.original_total,+item_total,+item_subtotal,+item_tax_total,+shipping_total,+tax_total,+discount_total,+total,*promotions,promotions.application_method.value,promotions.application_method.type,promotions.application_method.currency_code,*shipping_address,*billing_address,*shipping_methods,+shipping_methods.name,+shipping_methods.amount,+shipping_methods.total,+shipping_methods.is_tax_inclusive,+shipping_methods.shipping_option_id,*payment_collection,*payment_collection.payment_sessions"
 
 const retrieveCartCached = cache(async (cartId?: string, fields?: string) => {
   const id = cartId || (await getCartId())
@@ -407,38 +407,190 @@ export async function initiatePaymentSession(
     .catch(medusaError)
 }
 
-export async function applyPromotions(codes: string[]) {
-  const cartId = await getCartId()
+const normalizePromoCode = (code: string) => code.trim()
 
-  if (!cartId) {
-    throw new Error("No existing cart found")
+const cartHasPromoCode = (cart: HttpTypes.StoreCart, code: string) => {
+  if (cart.promotions?.some((promotion) => promotion.code === code)) {
+    return true
   }
 
-  const headers = {
-    ...(await getAuthHeaders()),
-  }
-
-  return sdk.store.cart
-    .update(
-      cartId,
-      { promo_codes: codes },
-      { fields: STORE_CART_FIELDS },
-      headers
+  return Boolean(
+    cart.items?.some((item) =>
+      item.adjustments?.some((adjustment) => adjustment.code === code)
     )
-    .then(async ({ cart }: { cart: HttpTypes.StoreCart }) => {
-      await markCartCachesStale(true)
-      return cart
-    })
-    .catch(medusaError)
+  )
+}
+
+const assertPromoCodesApplied = (cart: HttpTypes.StoreCart, codes: string[]) => {
+  const missing = codes.filter((code) => !cartHasPromoCode(cart, code))
+  if (!missing.length) {
+    return
+  }
+
+  throw new Error(
+    `Promotion code ${missing[0]} could not be applied. Check that it is active and applies to the items in your cart.`
+  )
+}
+
+const promotionActionError = (error: unknown, fallback: string) => {
+  const raw =
+    error instanceof Error && error.message ? error.message : fallback
+  const message = raw
+    .replace(/^Error setting up the request:\s*/i, "")
+    .replace(/^No response received:\s*/i, "")
+    .trim()
+
+  if (
+    !message ||
+    /minified react error #441/i.test(message) ||
+    /server components render/i.test(message)
+  ) {
+    return fallback
+  }
+
+  if (/customer_id.+budget/i.test(message)) {
+    return "Enter your email address before applying this promotion code."
+  }
+
+  return /[.!?]$/.test(message) ? message : `${message}.`
+}
+
+export async function applyPromotions(
+  codes: string[]
+): Promise<HttpTypes.StoreCart | string> {
+  try {
+    const cartId = await getCartId()
+
+    if (!cartId) {
+      throw new Error("No existing cart found.")
+    }
+
+    const promoCodes = [...new Set(codes.map(normalizePromoCode).filter(Boolean))]
+    if (!promoCodes.length) {
+      throw new Error("Enter a promotion code.")
+    }
+
+    const headers = {
+      ...(await getAuthHeaders()),
+    }
+
+    const { cart } = await sdk.store.cart
+      .addPromotions(
+        cartId,
+        { promo_codes: promoCodes },
+        { fields: STORE_CART_FIELDS },
+        headers
+      )
+      .catch(medusaError)
+
+    assertPromoCodesApplied(cart, promoCodes)
+    await markCartCachesStale(true)
+    return cart
+  } catch (error) {
+    return promotionActionError(
+      error,
+      "The promotion code could not be applied."
+    )
+  }
+}
+
+export async function removePromotions(
+  codes: string[]
+): Promise<HttpTypes.StoreCart | string> {
+  try {
+    const cartId = await getCartId()
+
+    if (!cartId) {
+      throw new Error("No existing cart found.")
+    }
+
+    const promoCodes = [...new Set(codes.map(normalizePromoCode).filter(Boolean))]
+    if (!promoCodes.length) {
+      throw new Error("Missing promotion code.")
+    }
+
+    const headers = {
+      ...(await getAuthHeaders()),
+    }
+
+    const { cart } = await sdk.store.cart
+      .removePromotions(
+        cartId,
+        { promo_codes: promoCodes },
+        { fields: STORE_CART_FIELDS },
+        headers
+      )
+      .catch(medusaError)
+
+    await markCartCachesStale(true)
+    return cart
+  } catch (error) {
+    return promotionActionError(
+      error,
+      "The promotion code could not be removed."
+    )
+  }
+}
+
+const checkoutCartResult = async (
+  cart: HttpTypes.StoreCart,
+  providerId?: string
+) => {
+  let next = cart
+
+  if (providerId && !getCheckoutSession(next, providerId)) {
+    try {
+      next = await initiatePaymentSession(next, { provider_id: providerId })
+    } catch {
+      next = cart
+    }
+  }
+
+  return {
+    cart: next,
+    shippingMethods: next.shipping_address?.country_code
+      ? await listCartShippingMethods(next.id)
+      : [],
+  }
 }
 
 export async function applyCheckoutPromotions(codes: string[]) {
-  const cart = await applyPromotions(codes)
-  return {
-    cart,
-    shippingMethods: cart.shipping_address?.country_code
-      ? await listCartShippingMethods(cart.id)
-      : [],
+  try {
+    const previous = await retrieveCart(undefined, CHECKOUT_CART_FIELDS)
+    const providerId = previous
+      ? getCheckoutSession(previous)?.provider_id
+      : undefined
+    const cart = await applyPromotions(codes)
+    if (typeof cart === "string") {
+      return cart
+    }
+
+    return checkoutCartResult(cart, providerId)
+  } catch (error) {
+    return promotionActionError(
+      error,
+      "The promotion code could not be applied."
+    )
+  }
+}
+
+export async function removeCheckoutPromotions(codes: string[]) {
+  try {
+    const previous = await retrieveCart(undefined, CHECKOUT_CART_FIELDS)
+    const providerId = previous
+      ? getCheckoutSession(previous)?.provider_id
+      : undefined
+    const cart = await removePromotions(codes)
+    if (typeof cart === "string") {
+      return cart
+    }
+
+    return checkoutCartResult(cart, providerId)
+  } catch (error) {
+    return promotionActionError(
+      error,
+      "The promotion code could not be removed."
+    )
   }
 }
 
@@ -489,10 +641,9 @@ export async function submitPromotionForm(
   formData: FormData
 ) {
   const code = formData.get("code") as string
-  try {
-    await applyPromotions([code])
-  } catch (e) {
-    return e instanceof Error ? e.message : "Could not apply the promotion"
+  const result = await applyPromotions([code])
+  if (typeof result === "string") {
+    return result
   }
 }
 

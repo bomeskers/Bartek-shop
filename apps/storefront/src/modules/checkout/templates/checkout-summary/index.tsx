@@ -1,7 +1,10 @@
 "use client"
 
 import { Heading } from "@modules/common/components/ui"
-import { applyCheckoutPromotions } from "@lib/data/cart"
+import {
+  applyCheckoutPromotions,
+  removeCheckoutPromotions,
+} from "@lib/data/cart"
 
 import ItemsPreviewTemplate from "@modules/cart/templates/preview"
 import { useCheckoutCart } from "@modules/checkout/components/checkout-cart"
@@ -27,8 +30,11 @@ const CheckoutSummary = () => {
         <fieldset className="my-6" disabled={updatingCart}>
           <DiscountCode
             cart={cart}
-            onApply={(codes) =>
-              updateCart(() => applyCheckoutPromotions(codes))
+            onApply={(code) =>
+              updateCart(() => applyCheckoutPromotions([code]))
+            }
+            onRemove={(code) =>
+              updateCart(() => removeCheckoutPromotions([code]))
             }
           />
         </fieldset>
