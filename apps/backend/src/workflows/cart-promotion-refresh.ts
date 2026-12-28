@@ -54,42 +54,15 @@ export const cartFieldsForRefreshSteps = [
   "payment_collection.payment_sessions.id",
 ]
 
-export const storeHasActivePromotionsStep = createStep(
-  "store-has-active-promotions",
+// Manual codes only affect carts where they were actually applied.
+export const storeHasAutomaticPromotionsStep = createStep(
+  "store-has-automatic-promotions",
   async (_, { container }) => {
     const query = container.resolve(ContainerRegistrationKeys.QUERY)
     const { data: promotions } = await query.graph({
       entity: "promotion",
       fields: ["id"],
-      filters: { status: "active" },
-      pagination: { take: 1 },
-    })
-
-    return new StepResponse(promotions.length > 0)
-  }
-)
-
-export const cartNeedsPromotionRefreshStep = createStep(
-  "cart-needs-promotion-refresh",
-  async ({ cart_id }: { cart_id: string }, { container }) => {
-    const query = container.resolve(ContainerRegistrationKeys.QUERY)
-    const { data: carts } = await query.graph({
-      entity: "cart",
-      fields: ["id", "promotions.id"],
-      filters: { id: cart_id },
-    })
-    const cart = carts[0] as
-      | { promotions?: Array<{ id?: string } | null> | null }
-      | undefined
-
-    if (cart?.promotions?.some((promotion) => promotion?.id)) {
-      return new StepResponse(true)
-    }
-
-    const { data: promotions } = await query.graph({
-      entity: "promotion",
-      fields: ["id"],
-      filters: { status: "active" },
+      filters: { status: "active", is_automatic: true },
       pagination: { take: 1 },
     })
 

@@ -2,15 +2,18 @@ import { sdk } from "@lib/config"
 import { getCartId } from "@lib/data/cookies"
 import { getDefaultRegion } from "@lib/data/regions"
 import { HttpTypes } from "@medusajs/types"
-import { activateCart, MAX_LINE_ITEM_QUANTITY } from "@lib/util/server-cart"
+import {
+  activateCart,
+  HEADER_CART_FIELDS,
+  isUnavailableCart,
+  MAX_LINE_ITEM_QUANTITY,
+} from "@lib/util/server-cart"
+import { FetchError } from "@medusajs/js-sdk"
 import { getRequestOrigin } from "@lib/util/site"
 import { isEqual } from "lodash"
 import { NextRequest, NextResponse } from "next/server"
 
-const HEADER_CART_FIELDS =
-  "id,customer_id,currency_code,item_total,*items,*items.variant,items.thumbnail,items.product_handle,items.title,items.quantity,items.created_at,+items.total,+items.original_total"
-
-const resolveVariantId = async (form: FormData, regionId: string) => {
+const resolveVariantId = async (form: FormData) => {
   const productId = form.get("product_id")?.toString()
   const selectedOptions: Record<string, string> = {}
   form.forEach((value, key) => {
@@ -24,8 +27,10 @@ const resolveVariantId = async (form: FormData, regionId: string) => {
     return form.get("variant_id")?.toString() || undefined
   }
 
+  const region = await getDefaultRegion()
+  if (!region) return
   const { product } = await sdk.store.product.retrieve(productId, {
-    region_id: regionId,
+    region_id: region.id,
     fields: "id,*variants,*variants.options",
   })
 
@@ -41,14 +46,15 @@ const resolveVariantId = async (form: FormData, regionId: string) => {
 
 const addLineItem = async (
   cartId: string | undefined,
-  regionId: string,
   variantId: string,
   quantity: number
 ) => {
   if (!cartId) {
+    const region = await getDefaultRegion()
+    if (!region) throw new Error("Unknown country code")
     const { cart } = await sdk.store.cart.create(
       {
-        region_id: regionId,
+        region_id: region.id,
         items: [{ variant_id: variantId, quantity }],
       },
       { fields: HEADER_CART_FIELDS }
@@ -63,9 +69,6 @@ const addLineItem = async (
   )
   return cart
 }
-
-const errorMessage = (error: unknown) =>
-  error instanceof Error ? error.message : "Could not add item to cart"
 
 const wantsJson = (request: NextRequest) =>
   request.headers.get("accept")?.includes("application/json") ?? false
@@ -84,12 +87,10 @@ const errorResponse = (
 
 /** No-JavaScript add-to-cart posts here and redirects. JS posts with Accept: application/json. */
 export async function POST(request: NextRequest) {
-  const region = await getDefaultRegion()
-  if (!region) {
-    return errorResponse(request, "Unknown country code", 404)
-  }
-
-  const form = await request.formData()
+  const [form, existingCartId] = await Promise.all([
+    request.formData(),
+    getCartId(),
+  ])
   const quantity = Math.min(
     Math.max(parseInt(form.get("quantity")?.toString() ?? "1", 10) || 1, 1),
     MAX_LINE_ITEM_QUANTITY
@@ -97,7 +98,7 @@ export async function POST(request: NextRequest) {
 
   let variantId: string | undefined
   try {
-    variantId = await resolveVariantId(form, region.id)
+    variantId = await resolveVariantId(form)
   } catch {
     return errorResponse(request, "Product not found", 404)
   }
@@ -105,20 +106,24 @@ export async function POST(request: NextRequest) {
     return errorResponse(request, "Select a valid product variant", 400)
   }
 
-  const existingCartId = await getCartId()
   let cart: HttpTypes.StoreCart
   try {
-    cart = await addLineItem(existingCartId, region.id, variantId, quantity)
-  } catch (error) {
-    if (!existingCartId) {
-      return errorResponse(request, errorMessage(error), 400)
-    }
-    // The stored cart may be completed or belong to another region.
     try {
-      cart = await addLineItem(undefined, region.id, variantId, quantity)
-    } catch (retryError) {
-      return errorResponse(request, errorMessage(retryError), 400)
+      cart = await addLineItem(existingCartId, variantId, quantity)
+    } catch (error) {
+      if (!existingCartId || !isUnavailableCart(error, existingCartId))
+        throw error
+      cart = await addLineItem(undefined, variantId, quantity)
     }
+  } catch (error) {
+    const rejected = error instanceof FetchError && (error.status ?? 500) < 500
+    return errorResponse(
+      request,
+      rejected
+        ? "Could not add this item. Check availability and try again."
+        : "Could not confirm the addition. Check your cart before retrying.",
+      rejected ? 400 : 502
+    )
   }
 
   await activateCart(cart.id)
@@ -127,8 +132,5 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ cart })
   }
 
-  return NextResponse.redirect(
-    `${getRequestOrigin(request)}/cart`,
-    303
-  )
+  return NextResponse.redirect(`${getRequestOrigin(request)}/cart`, 303)
 }

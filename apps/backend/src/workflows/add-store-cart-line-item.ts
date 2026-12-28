@@ -28,9 +28,10 @@ import {
   validateCartStep,
   validateLineItemPricesStep,
 } from "@medusajs/medusa/core-flows"
+import { cartRefreshMode } from "../lib/cart-refresh"
 import {
   cartFieldsForRefreshSteps,
-  cartNeedsPromotionRefreshStep,
+  storeHasAutomaticPromotionsStep,
 } from "./cart-promotion-refresh"
 import { priceCartLineItemsWorkflow } from "./price-cart-line-items"
 
@@ -55,6 +56,10 @@ const cartFieldsForAdd = [
   "shipping_address.country_code",
   "shipping_address.province",
   "shipping_address.postal_code",
+  "promotions.id",
+  "shipping_methods.id",
+  "payment_collection.id",
+  "items.tax_lines.id",
   "item_total",
   "total",
   "customer.id",
@@ -112,12 +117,15 @@ export const addStoreCartLineItemWorkflow = createWorkflow(
       ttl: 10,
     })
 
-    const { data: cart } = useQueryGraphStep({
-      entity: "cart",
-      filters: { id: input.cart_id },
-      fields: cartFieldsForAdd,
-      options: { throwIfKeyNotFound: true, isList: false },
-    }).config({ name: "get-cart" })
+    const [{ data: cart }, automatic] = parallelize(
+      useQueryGraphStep({
+        entity: "cart",
+        filters: { id: input.cart_id },
+        fields: cartFieldsForAdd,
+        options: { throwIfKeyNotFound: true, isList: false },
+      }).config({ name: "get-cart" }),
+      storeHasAutomaticPromotionsStep()
+    )
 
     validateCartStep({ cart: cart as any })
 
@@ -223,9 +231,9 @@ export const addStoreCartLineItemWorkflow = createWorkflow(
         createdLineItems.concat(updatedLineItems)
     )
 
-    const needsPromotions = cartNeedsPromotionRefreshStep({
-      cart_id: input.cart_id,
-    })
+    const refresh = transform({ cart, automatic }, ({ cart, automatic }) =>
+      cartRefreshMode(cart, automatic)
+    )
 
     const additionalData = transform({ input }, ({ input }) => {
       return input.additional_data ?? undefined
@@ -233,8 +241,8 @@ export const addStoreCartLineItemWorkflow = createWorkflow(
 
     when(
       "refresh-cart-with-promotions",
-      { needsPromotions },
-      ({ needsPromotions }) => needsPromotions
+      { refresh },
+      ({ refresh }) => refresh === "promotions"
     ).then(() => {
       refreshCartItemsWorkflow.runAsStep({
         input: {
@@ -245,10 +253,10 @@ export const addStoreCartLineItemWorkflow = createWorkflow(
       })
     })
 
-    when(
-      "refresh-cart-without-promotions",
-      { needsPromotions },
-      ({ needsPromotions }) => !needsPromotions
+    const checkoutCart = when(
+      "load-cart-for-checkout-refresh",
+      { refresh },
+      ({ refresh }) => refresh === "checkout"
     ).then(() => {
       const { data: refreshedCart } = useQueryGraphStep({
         entity: "cart",
@@ -257,28 +265,44 @@ export const addStoreCartLineItemWorkflow = createWorkflow(
         options: { isList: false },
       }).config({ name: "refetch-cart-without-promotions" })
 
+      return refreshedCart
+    })
+
+    // With no shipping or payment, let Medusa load just its tax context.
+    when("refresh-item-taxes", { refresh }, ({ refresh }) =>
+      refresh === "tax" || refresh === "checkout"
+    ).then(() => {
       const taxInput = transform(
-        { refreshedCart, allItems },
-        ({ refreshedCart, allItems }) => ({
-          cart: refreshedCart,
+        { checkoutCart, allItems, input },
+        ({ checkoutCart, allItems, input }) => ({
+          cart_id: input.cart_id,
+          cart: checkoutCart,
           items: allItems,
-          shipping_methods: refreshedCart.shipping_methods ?? [],
+          shipping_methods: checkoutCart?.shipping_methods ?? [],
         })
       )
 
       upsertTaxLinesWorkflow.runAsStep({
         input: taxInput as any,
       })
+    })
 
+    when("refresh-shipping", { checkoutCart }, ({ checkoutCart }) =>
+      Boolean(checkoutCart?.shipping_methods?.length)
+    ).then(() => {
       refreshCartShippingMethodsWorkflow.runAsStep({
         input: {
-          cart: refreshedCart,
+          cart: checkoutCart!,
           additional_data: additionalData,
         },
       })
+    })
 
+    when("refresh-payment", { checkoutCart }, ({ checkoutCart }) =>
+      Boolean(checkoutCart?.payment_collection)
+    ).then(() => {
       refreshPaymentCollectionForCartWorkflow.runAsStep({
-        input: { cart: refreshedCart },
+        input: { cart: checkoutCart! },
       })
     })
 

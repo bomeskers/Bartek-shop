@@ -3,6 +3,11 @@
 import { Dialog, Transition } from "@headlessui/react"
 import { retrieveHeaderCart } from "@lib/data/cart"
 import {
+  dismissCartError,
+  useCartAdditions,
+  waitForCartAdditions,
+} from "@lib/util/cart-additions"
+import {
   applyOptimisticCartItem,
   CART_UPDATED_EVENT,
   CartUpdatedDetail,
@@ -12,11 +17,10 @@ import { HttpTypes } from "@medusajs/types"
 import { XMark } from "@medusajs/icons"
 import { Button } from "@modules/common/components/ui"
 import DeleteButton from "@modules/common/components/delete-button"
-import LineItemOptions from "@modules/common/components/line-item-options"
 import LineItemPrice from "@modules/common/components/line-item-price"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import Thumbnail from "@modules/products/components/thumbnail"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import {
   Fragment,
   MouseEvent,
@@ -38,74 +42,67 @@ const CartDropdown = ({
   const [clientCart, setClientCart] = useState<
     HttpTypes.StoreCart | null | undefined
   >(undefined)
-  const cartState = clientCart !== undefined ? clientCart : serverCart
+  const additions = useCartAdditions()
+  const isCartUpdating = additions.items.length > 0
+  const cartState = additions.items.reduce<
+    HttpTypes.StoreCart | null | undefined
+  >(applyOptimisticCartItem, clientCart !== undefined ? clientCart : serverCart)
   const [cartDropdownOpen, setCartDropdownOpen] = useState(false)
-  const [isCartUpdating, setIsCartUpdating] = useState(false)
-  const dismissedRef = useRef(false)
+  const [goAfterSave, setGoAfterSave] = useState(false)
+  const router = useRouter()
 
   const open = useCallback(() => {
-    dismissedRef.current = false
     setCartDropdownOpen(true)
   }, [])
   const close = useCallback(() => {
-    dismissedRef.current = true
+    dismissCartError()
+    setGoAfterSave(false)
     setCartDropdownOpen(false)
   }, [])
 
   const totalItems = countItems(cartState)
 
   const subtotal = cartState?.item_total ?? 0
-  const itemRef = useRef<number>(countItems(serverCart))
-  const hasLoadedRef = useRef(false)
-  const confirmedCartRef = useRef<HttpTypes.StoreCart | null | undefined>(
-    serverCart
-  )
   const cartVersionRef = useRef(0)
   const pathname = usePathname()
-  const pathnameRef = useRef(pathname)
   const previousPathnameRef = useRef(pathname)
 
   useEffect(() => {
-    pathnameRef.current = pathname
-
     if (previousPathnameRef.current !== pathname) {
       previousPathnameRef.current = pathname
-      setCartDropdownOpen(false)
+      close()
     }
-  }, [pathname])
+  }, [pathname, close])
+
+  useEffect(() => {
+    if (!goAfterSave) return
+    let cancelled = false
+    void waitForCartAdditions().then((saved) => {
+      if (cancelled) return
+      if (!saved) {
+        setGoAfterSave(false)
+        return
+      }
+      close()
+      router.push("/cart")
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [close, goAfterSave, router])
 
   useEffect(() => {
     let cancelled = false
 
-    const load = (openDropdown = false) => {
-      const version = cartVersionRef.current
+    const load = () => {
+      const version = ++cartVersionRef.current
       return retrieveHeaderCart()
         .then((cart) => {
-          if (cancelled || version !== cartVersionRef.current) {
-            return
-          }
-
-          const nextCount = countItems(cart)
-          const shouldOpen =
-            (openDropdown ||
-              (hasLoadedRef.current && nextCount !== itemRef.current)) &&
-            !pathnameRef.current.includes("/cart")
-
-          itemRef.current = nextCount
-          hasLoadedRef.current = true
-          confirmedCartRef.current = cart
-          setClientCart(cart)
-          setIsCartUpdating(false)
-
-          if (shouldOpen && !dismissedRef.current) {
-            open()
+          if (cart && !cancelled && version === cartVersionRef.current) {
+            setClientCart(cart)
           }
         })
-        .catch(() => {
-          if (!cancelled && version === cartVersionRef.current) {
-            setIsCartUpdating(false)
-          }
-        })
+        .catch(() => undefined)
     }
 
     load()
@@ -113,60 +110,13 @@ const CartDropdown = ({
     const onCartUpdated = (event: Event) => {
       const detail = (event as CustomEvent<CartUpdatedDetail>).detail
 
-      if (typeof detail?.pending === "boolean") {
-        setIsCartUpdating(detail.pending)
-      }
-
-      if (detail?.revert) {
+      if (detail?.openDropdown) open()
+      if (detail && ("cart" in detail || detail.headerCart)) {
         cartVersionRef.current += 1
-        const restored = confirmedCartRef.current ?? null
-        itemRef.current = countItems(restored)
-        setClientCart(restored)
-        setIsCartUpdating(false)
-        return
+        setClientCart(detail.headerCart ?? detail.cart ?? null)
+      } else if (!detail?.openDropdown) {
+        load()
       }
-
-      if (detail?.optimisticItem) {
-        cartVersionRef.current += 1
-        setClientCart((current) => {
-          const base =
-            current !== undefined ? current : confirmedCartRef.current ?? null
-          const nextCart = applyOptimisticCartItem(base, detail.optimisticItem!)
-          itemRef.current = countItems(nextCart)
-          hasLoadedRef.current = true
-          return nextCart
-        })
-
-        if (
-          detail.openDropdown &&
-          !pathnameRef.current.includes("/cart")
-        ) {
-          open()
-        }
-        return
-      }
-
-      if (detail?.cart) {
-        const nextCount = countItems(detail.cart)
-        const shouldOpen =
-          (!!detail.openDropdown ||
-            (hasLoadedRef.current && nextCount !== itemRef.current)) &&
-          !pathnameRef.current.includes("/cart")
-
-        cartVersionRef.current += 1
-        itemRef.current = nextCount
-        hasLoadedRef.current = true
-        confirmedCartRef.current = detail.cart
-        setClientCart(detail.cart)
-        setIsCartUpdating(false)
-
-        if (shouldOpen && !dismissedRef.current) {
-          open()
-        }
-        return
-      }
-
-      load(!!detail?.openDropdown)
     }
 
     window.addEventListener(CART_UPDATED_EVENT, onCartUpdated)
@@ -201,6 +151,8 @@ const CartDropdown = ({
       <LocalizedClientLink
         className="header-tools__cart"
         href="/cart"
+        prefetch={false}
+        aria-live="polite"
         data-testid="nav-cart-link"
         aria-expanded={cartDropdownOpen}
         aria-controls="mini-cart-drawer"
@@ -253,10 +205,19 @@ const CartDropdown = ({
                     <XMark />
                   </button>
                 </div>
+                {additions.error && (
+                  <p
+                    role="alert"
+                    className="txt-medium"
+                    data-testid="cart-add-error"
+                  >
+                    {additions.error}
+                  </p>
+                )}
                 {cartState && cartState.items?.length ? (
                   <>
                     <div className="mini-cart__list overflow-y-scroll no-scrollbar">
-                      {cartState.items
+                      {[...cartState.items]
                         .sort((a, b) => {
                           return (a.created_at ?? "") > (b.created_at ?? "")
                             ? -1
@@ -291,11 +252,13 @@ const CartDropdown = ({
                                       {item.title}
                                     </LocalizedClientLink>
                                   </h3>
-                                  <LineItemOptions
-                                    variant={item.variant}
+                                  <span
+                                    className="txt-medium inline-block text-ui-fg-subtle w-full overflow-hidden text-ellipsis"
                                     data-testid="cart-item-variant"
-                                    data-value={item.variant}
-                                  />
+                                  >
+                                    Variant:{" "}
+                                    {item.variant_title ?? item.variant?.title}
+                                  </span>
                                   <span
                                     className="mini-cart__qty"
                                     data-testid="cart-item-quantity"
@@ -312,7 +275,7 @@ const CartDropdown = ({
                                   />
                                 </div>
                               </div>
-                              {item.id.startsWith("optimistic-") ? null : (
+                              {!isCartUpdating && (
                                 <DeleteButton
                                   id={item.id}
                                   className="mt-1"
@@ -342,32 +305,25 @@ const CartDropdown = ({
                           })}
                         </span>
                       </div>
-                      {isCartUpdating ? (
-                        <div className="mini-cart__cta">
-                          <Button
-                            className="w-full"
-                            size="large"
-                            isLoading
-                            data-testid="go-to-cart-button"
-                          >
-                            Go to cart
-                          </Button>
-                        </div>
-                      ) : (
-                        <LocalizedClientLink
-                          href="/cart"
-                          className="mini-cart__cta"
-                          onClick={close}
+                      <div className="mini-cart__cta">
+                        <Button
+                          className="w-full"
+                          size="large"
+                          disabled={goAfterSave}
+                          aria-busy={goAfterSave}
+                          data-testid="go-to-cart-button"
+                          onClick={() => {
+                            if (isCartUpdating) {
+                              setGoAfterSave(true)
+                            } else {
+                              close()
+                              router.push("/cart")
+                            }
+                          }}
                         >
-                          <Button
-                            className="w-full"
-                            size="large"
-                            data-testid="go-to-cart-button"
-                          >
-                            Go to cart
-                          </Button>
-                        </LocalizedClientLink>
-                      )}
+                          {goAfterSave ? "Saving cart..." : "Go to cart"}
+                        </Button>
+                      </div>
                     </div>
                   </>
                 ) : (

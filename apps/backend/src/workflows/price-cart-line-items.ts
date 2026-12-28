@@ -9,6 +9,7 @@ import {
 import {
   createStep,
   createWorkflow,
+  parallelize,
   StepResponse,
   transform,
   WorkflowResponse,
@@ -283,15 +284,16 @@ export const priceCartLineItemsWorkflow = createWorkflow(
       return input.variants?.fields ?? ["id", "product.status"]
     })
 
-    const { data: variantsData } = useQueryGraphStep({
-      entity: "variants",
-      fields: variantQueryFields,
-      filters: { id: variantIds as string[] },
-    }).config({ name: "fetch-priced-variants" })
-
-    const calculatedPriceSets = getVariantPriceSetsStep({
-      data: cartPricingContext as any,
-    })
+    const [{ data: variantsData }, calculatedPriceSets] = parallelize(
+      useQueryGraphStep({
+        entity: "variants",
+        fields: variantQueryFields,
+        filters: { id: variantIds as string[] },
+      }).config({ name: "fetch-priced-variants" }),
+      getVariantPriceSetsStep({
+        data: cartPricingContext as any,
+      })
+    )
 
     const priced = preparePricedLineItemsStep({
       cart: input.cart,

@@ -23,10 +23,9 @@ import {
   findSalesChannelStep,
   getTranslatedLineItemsStep,
   prepareCartToCreateStep,
-  refreshPaymentCollectionForCartWorkflow,
   updateTaxLinesWorkflow,
 } from "@medusajs/medusa/core-flows"
-import { storeHasActivePromotionsStep } from "./cart-promotion-refresh"
+import { storeHasAutomaticPromotionsStep } from "./cart-promotion-refresh"
 import { priceCartLineItemsWorkflow } from "./price-cart-line-items"
 
 type CreateStoreCartInput = CreateCartWorkflowInput
@@ -89,12 +88,10 @@ const validateSalesChannelStep = createStep(
 export const createStoreCartWorkflow = createWorkflow(
   "create-store-cart",
   (input: CreateStoreCartInput) => {
-    const hasActivePromotions = storeHasActivePromotionsStep()
-    const promoCodes = transform({ input }, ({ input }) => input.promo_codes ?? [])
+    const automatic = storeHasAutomaticPromotionsStep()
     const needsPromotions = transform(
-      { hasActivePromotions, promoCodes },
-      ({ hasActivePromotions, promoCodes }) =>
-        hasActivePromotions || promoCodes.length > 0
+      { automatic, input },
+      ({ automatic, input }) => automatic || Boolean(input.promo_codes?.length)
     )
 
     const createdWithPromotions = when(
@@ -191,29 +188,35 @@ export const createStoreCartWorkflow = createWorkflow(
       const carts = createCartsStep([cartToCreate])
       const cart = transform({ carts }, (data) => data.carts?.[0])
 
+      // The prepared input includes Medusa's single-country region default.
+      return transform({ cart, cartInput }, ({ cart, cartInput }) => ({
+        cart,
+        hasDestination: Boolean(cartInput.shipping_address),
+      }))
+    })
+
+    when("has-tax-destination", { createdWithoutPromotions }, (data) =>
+      Boolean(data.createdWithoutPromotions?.hasDestination)
+    ).then(() => {
       updateTaxLinesWorkflow.runAsStep({
-        input: {
-          cart_id: cart.id,
-        },
+        input: { cart_id: createdWithoutPromotions!.cart.id },
       })
+    })
 
-      parallelize(
-        refreshPaymentCollectionForCartWorkflow.runAsStep({
-          input: { cart },
-        }),
-        emitEventStep({
-          eventName: CartWorkflowEvents.CREATED,
-          data: { id: cart.id },
-        })
-      )
-
-      return cart
+    when("notify-cart-created", { createdWithoutPromotions }, (data) =>
+      Boolean(data.createdWithoutPromotions)
+    ).then(() => {
+      // A newly created cart has no payment collection to refresh.
+      emitEventStep({
+        eventName: CartWorkflowEvents.CREATED,
+        data: { id: createdWithoutPromotions!.cart.id },
+      })
     })
 
     const cart = transform(
       { createdWithPromotions, createdWithoutPromotions },
       ({ createdWithPromotions, createdWithoutPromotions }) =>
-        createdWithPromotions ?? createdWithoutPromotions
+        createdWithPromotions ?? createdWithoutPromotions?.cart
     )
 
     return new WorkflowResponse(cart)

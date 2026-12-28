@@ -1,7 +1,7 @@
 "use client"
 
 import { trackAddToCart } from "@lib/analytics/ecommerce"
-import { notifyCartUpdated } from "@lib/util/cart-events"
+import { addCartItem, useCartAdditions } from "@lib/util/cart-additions"
 import { getPricesForVariant } from "@lib/util/get-product-price"
 import { isVariantInStock } from "@lib/util/inventory"
 import { HttpTypes } from "@medusajs/types"
@@ -43,7 +43,7 @@ export default function ProductActions({
     () => optionsAsKeymap(getDefaultVariant(product)?.options ?? null) ?? {}
   )
   const [isUrlVariantApplied, setIsUrlVariantApplied] = useState(false)
-  const [isAdding, setIsAdding] = useState(false)
+  const additions = useCartAdditions()
   const [addError, setAddError] = useState<string | null>(null)
   const selectedVariant = useMemo(() => {
     if (!product.variants || product.variants.length === 0) {
@@ -113,10 +113,13 @@ export default function ProductActions({
     () => isVariantInStock(selectedVariant),
     [selectedVariant]
   )
+  const isAdding = additions.items.some(
+    (item) => item.variantId === selectedVariant?.id
+  )
 
   // add the selected variant to the cart
   const handleAddToCart = async () => {
-    if (!selectedVariant?.id) return null
+    if (!selectedVariant?.id || !inStock || disabled || isAdding) return
 
     const price = getPricesForVariant(
       selectedVariant as HttpTypes.StoreProductVariant & {
@@ -131,66 +134,38 @@ export default function ProductActions({
       }
     )
     setAddError(null)
-    setIsAdding(true)
-    notifyCartUpdated({
-      openDropdown: true,
-      pending: true,
-      optimisticItem: {
-        variantId: selectedVariant.id,
-        title: product.title ?? selectedVariant.title ?? "Item",
-        handle: product.handle,
-        thumbnail: product.thumbnail ?? selectedVariant.thumbnail,
-        variantTitle: selectedVariant.title,
-        quantity: 1,
-        unitPrice: price?.calculated_price_number ?? 0,
-        currencyCode:
-          price?.currency_code ??
-          selectedVariant.calculated_price?.currency_code ??
-          "eur",
-      },
-    })
-
-    try {
-      const body = new FormData()
-      body.set("product_id", product.id)
-      body.set("variant_id", selectedVariant.id)
-      body.set("quantity", "1")
-
-      const response = await fetch(`/cart/add`, {
-        method: "POST",
-        body,
-        headers: {
-          Accept: "application/json",
-        },
-      })
-
-      if (!response.ok) {
-        throw new Error("Could not add item to cart")
-      }
-
-      const { cart } = (await response.json()) as {
-        cart: HttpTypes.StoreCart | null
-      }
-      notifyCartUpdated({ cart, pending: false })
-      trackAddToCart(
-        {
-          item_id: selectedVariant.id,
-          item_name: product.title ?? selectedVariant.title ?? "Item",
-          item_variant: selectedVariant.title ?? undefined,
-          item_brand: "BARTEK",
-          price: price?.calculated_price_number,
-          quantity: 1,
-        },
+    const addition = addCartItem({
+      variantId: selectedVariant.id,
+      title: product.title ?? selectedVariant.title ?? "Item",
+      handle: product.handle,
+      thumbnail: product.thumbnail ?? selectedVariant.thumbnail,
+      variantTitle: selectedVariant.title,
+      quantity: 1,
+      unitPrice: price?.calculated_price_number ?? 0,
+      currencyCode:
         price?.currency_code ??
-          selectedVariant.calculated_price?.currency_code ??
-          "eur"
-      )
-    } catch {
-      notifyCartUpdated({ revert: true, pending: false })
-      setAddError("Could not add item to cart")
-    } finally {
-      setIsAdding(false)
+        selectedVariant.calculated_price?.currency_code ??
+        "eur",
+    })
+    if (!addition) return
+    const error = await addition
+    if (error) {
+      setAddError(error)
+      return
     }
+    trackAddToCart(
+      {
+        item_id: selectedVariant.id,
+        item_name: product.title ?? selectedVariant.title ?? "Item",
+        item_variant: selectedVariant.title ?? undefined,
+        item_brand: "BARTEK",
+        price: price?.calculated_price_number,
+        quantity: 1,
+      },
+      price?.currency_code ??
+        selectedVariant.calculated_price?.currency_code ??
+        "eur"
+    )
   }
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -230,7 +205,7 @@ export default function ProductActions({
               title={option.title ?? ""}
               name={`options[${option.id}]`}
               data-testid="product-options"
-              disabled={!!disabled || isAdding}
+              disabled={!!disabled}
             />
           ))
         ) : (
@@ -265,17 +240,23 @@ export default function ProductActions({
           }
           variant="primary"
           className="product-buy__button"
-          isLoading={isAdding}
+          aria-busy={isAdding}
           data-testid="add-product-button"
         >
-          {!selectedVariant
+          {isAdding
+            ? "Adding..."
+            : !selectedVariant
             ? "Select variant"
             : !inStock || !isValidVariant
             ? "Out of stock"
             : "Add to cart"}
         </Button>
         {addError ? (
-          <p className="product-buy__stock" data-testid="add-product-error">
+          <p
+            role="alert"
+            className="product-buy__stock"
+            data-testid="add-product-error"
+          >
             {addError}
           </p>
         ) : null}

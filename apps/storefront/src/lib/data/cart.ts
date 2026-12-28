@@ -10,6 +10,7 @@ import {
   type PickupShow,
 } from "@lib/util/pickup-at-show"
 import { DEFAULT_COUNTRY_CODE } from "@lib/util/site"
+import { HEADER_CART_FIELDS, isUnavailableCart } from "@lib/util/server-cart"
 import { HttpTypes } from "@medusajs/types"
 import { revalidateTag } from "next/cache"
 import { redirect } from "next/navigation"
@@ -75,11 +76,9 @@ export async function retrieveCart(cartId?: string, fields?: string) {
   return retrieveCartCached(cartId, fields)
 }
 
-const HEADER_CART_FIELDS =
-  "id,customer_id,currency_code,item_total,*items,*items.variant,items.thumbnail,items.product_handle,items.title,items.quantity,items.created_at,+items.total,+items.original_total"
-
 export async function retrieveHeaderCart() {
-  return retrieveCartCached(undefined, HEADER_CART_FIELDS)
+  const cart = await retrieveCartCached(undefined, HEADER_CART_FIELDS)
+  return cart?.completed_at ? null : cart
 }
 
 const markCartCachesStale = async (includeFulfillment = false) => {
@@ -261,8 +260,8 @@ export async function addToCart({
   if (existingCartId) {
     try {
       return await addItem(existingCartId)
-    } catch {
-      // The stored cart may be completed or belong to another region.
+    } catch (error) {
+      if (!isUnavailableCart(error, existingCartId)) throw error
     }
   }
 
@@ -274,13 +273,17 @@ export async function addToCart({
 
   const locale = await getLocale()
   const { cart } = await sdk.store.cart.create(
-    { region_id: region.id, locale: locale || undefined },
-    {},
+    {
+      region_id: region.id,
+      locale: locale || undefined,
+      items: [{ variant_id: variantId, quantity }],
+    },
+    { fields: HEADER_CART_FIELDS },
     headers
   )
   await setCartId(cart.id)
-
-  return addItem(cart.id).catch(medusaError)
+  await markCartCachesStale(true)
+  return cart
 }
 
 export async function updateLineItem({
@@ -754,7 +757,7 @@ export async function placeOrder(cartId?: string) {
     const orderCacheTag = await getCacheTag("orders")
     revalidateTag(orderCacheTag, { expire: 0 })
 
-    removeCartId()
+    await removeCartId()
     redirect(`/order/${cartRes?.order.id}/confirmed`)
   }
 

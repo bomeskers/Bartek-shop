@@ -16,9 +16,7 @@ export type OptimisticCartItem = {
 export type CartUpdatedDetail = {
   openDropdown?: boolean
   cart?: HttpTypes.StoreCart | null
-  optimisticItem?: OptimisticCartItem
-  revert?: boolean
-  pending?: boolean
+  headerCart?: HttpTypes.StoreCart
 }
 
 /** Lets client-loaded cart UI refresh after a mutation on statically rendered pages. */
@@ -42,7 +40,8 @@ export const applyOptimisticCartItem = (
     items[existingIndex] = {
       ...existing,
       quantity,
-      total: (existing.total ?? existing.unit_price * existing.quantity) + lineTotal,
+      total:
+        (existing.total ?? existing.unit_price * existing.quantity) + lineTotal,
       original_total:
         (existing.original_total ?? existing.unit_price * existing.quantity) +
         lineTotal,
@@ -59,9 +58,7 @@ export const applyOptimisticCartItem = (
       total: lineTotal,
       original_total: lineTotal,
       created_at: new Date().toISOString(),
-      variant: item.variantTitle
-        ? ({ title: item.variantTitle } as HttpTypes.StoreProductVariant)
-        : undefined,
+      variant_title: item.variantTitle,
     } as unknown as HttpTypes.StoreCartLineItem)
   }
 
