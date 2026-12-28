@@ -12,6 +12,9 @@ export const MAX_LINE_ITEM_QUANTITY = 100
 export const HEADER_CART_FIELDS =
   "id,completed_at,currency_code,item_total,items.id,items.variant_id,items.variant_title,items.thumbnail,items.product_handle,items.title,items.unit_price,items.quantity,items.created_at,items.total,items.original_total"
 
+export const CHECKOUT_CART_FIELDS =
+  "id,email,metadata,currency_code,customer_id,region_id,*region,*region.countries,*items,*items.variant,*items.variant.product,*items.thumbnail,*items.adjustments,+items.total,+items.original_total,+item_total,+item_subtotal,+item_tax_total,+shipping_total,+tax_total,+discount_total,+total,*promotions,promotions.application_method.value,promotions.application_method.type,promotions.application_method.currency_code,*shipping_address,*billing_address,*shipping_methods,+shipping_methods.name,+shipping_methods.amount,+shipping_methods.total,+shipping_methods.is_tax_inclusive,+shipping_methods.shipping_option_id,*payment_collection,*payment_collection.payment_sessions"
+
 // Only retry when Medusa explicitly rejected the cart itself. A network
 // failure may have happened after the item was already written.
 export const isUnavailableCart = (error: unknown, cartId: string) =>

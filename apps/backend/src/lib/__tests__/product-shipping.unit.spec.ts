@@ -203,6 +203,48 @@ describe("optionMatchesCart", () => {
       )
     ).toBe(true)
   })
+
+  it("keeps a grouped parcel option for every destination in the zone", () => {
+    const grouped = {
+      pack_type: "parcel",
+      carrier: "postnl",
+      destination_countries: [{ iso_2: "DE" }, { iso_2: "FR" }, { iso_2: "BE" }],
+    }
+    expect(
+      optionMatchesCart(grouped, [item("bartek-bartek-12-vinyl")], "de")
+    ).toBe(true)
+    expect(
+      optionMatchesCart(grouped, [item("bartek-bartek-12-vinyl")], "us")
+    ).toBe(false)
+  })
+
+  it("keeps only the Belgium parcel option for a Belgian cart", () => {
+    const pickup = { id: "pickup", data: { pickup_at_show: true } }
+    const europa = {
+      id: "europa",
+      data: {
+        pack_type: "parcel",
+        carrier: "postnl",
+        destination_countries: [{ iso_2: "DE" }, { iso_2: "FR" }],
+      },
+    }
+    const belgium = {
+      id: "belgium",
+      data: {
+        pack_type: "parcel",
+        carrier: "postnl",
+        destination_countries: [{ iso_2: "BE" }],
+      },
+    }
+
+    expect(
+      filterOptionsForCart(
+        [pickup, europa, belgium],
+        [item("bartek-t-shirt")],
+        "be"
+      ).map((option) => option.id)
+    ).toEqual(["belgium", "pickup"])
+  })
 })
 
 describe("PRODUCT_SHIPPING", () => {

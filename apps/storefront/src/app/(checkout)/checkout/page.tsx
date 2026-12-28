@@ -1,4 +1,5 @@
 import { retrieveCart } from "@lib/data/cart"
+import { CHECKOUT_CART_FIELDS } from "@lib/util/server-cart"
 import { retrieveCustomer } from "@lib/data/customer"
 import { listCartShippingMethods } from "@lib/data/fulfillment"
 import { listCartPaymentMethods } from "@lib/data/payment"
@@ -13,7 +14,7 @@ export const metadata: Metadata = {
 }
 
 export default async function Checkout() {
-  const cartPromise = retrieveCart()
+  const cartPromise = retrieveCart(undefined, CHECKOUT_CART_FIELDS)
   const [cart, customer, countries, shippingMethods, paymentMethods] =
     await Promise.all([
       cartPromise,

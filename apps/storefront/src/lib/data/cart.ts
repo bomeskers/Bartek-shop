@@ -10,7 +10,11 @@ import {
   type PickupShow,
 } from "@lib/util/pickup-at-show"
 import { DEFAULT_COUNTRY_CODE } from "@lib/util/site"
-import { HEADER_CART_FIELDS, isUnavailableCart } from "@lib/util/server-cart"
+import {
+  CHECKOUT_CART_FIELDS,
+  HEADER_CART_FIELDS,
+  isUnavailableCart,
+} from "@lib/util/server-cart"
 import { HttpTypes } from "@medusajs/types"
 import { revalidateTag } from "next/cache"
 import { redirect } from "next/navigation"
@@ -36,9 +40,6 @@ import { listShows } from "./shows"
  */
 const STORE_CART_FIELDS =
   "*items, *region, *items.product, *items.variant, *items.thumbnail, *items.metadata, *items.adjustments, metadata, +items.total, +items.original_total, +item_total, +item_subtotal, +item_tax_total, +shipping_total, +tax_total, +discount_total, +total, *promotions, promotions.application_method.value, promotions.application_method.type, promotions.application_method.currency_code, *shipping_address, *billing_address, email, currency_code, customer_id, *shipping_methods, +shipping_methods.name, +shipping_methods.amount, +shipping_methods.total, +shipping_methods.is_tax_inclusive, +shipping_methods.shipping_option_id, *payment_collection.payment_sessions"
-
-const CHECKOUT_CART_FIELDS =
-  "id,email,metadata,currency_code,customer_id,region_id,*region,*region.countries,*items,*items.variant,*items.variant.product,*items.thumbnail,*items.adjustments,+items.total,+items.original_total,+item_total,+item_subtotal,+item_tax_total,+shipping_total,+tax_total,+discount_total,+total,*promotions,promotions.application_method.value,promotions.application_method.type,promotions.application_method.currency_code,*shipping_address,*billing_address,*shipping_methods,+shipping_methods.name,+shipping_methods.amount,+shipping_methods.total,+shipping_methods.is_tax_inclusive,+shipping_methods.shipping_option_id,*payment_collection,*payment_collection.payment_sessions"
 
 const retrieveCartCached = cache(async (cartId?: string, fields?: string) => {
   const id = cartId || (await getCartId())
