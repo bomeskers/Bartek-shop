@@ -1,14 +1,22 @@
 "use client"
 
-import { NAV } from "@lib/content/bartek"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import { usePathname } from "next/navigation"
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 
 const MENU = [
-  ...NAV.filter((item) => item.href !== "/"),
+  { label: "Shows", href: "/shows" },
+  { label: "Merch", href: "/merch" },
+  { label: "Music", href: "/music" },
+  { label: "Videos", href: "/videos" },
+  { label: "Contact", href: "/contact" },
   { label: "Cart", href: "/cart" },
 ]
+
+const DEFAULT_PAGE_INDEX = Math.max(
+  0,
+  MENU.findIndex((item) => item.href === "/merch")
+)
 
 const LOOP = 11
 const MIDDLE = 5
@@ -42,7 +50,7 @@ const pageIndexFor = (pathname: string) => {
     )
   })
 
-  return index >= 0 ? index : 0
+  return index >= 0 ? index : DEFAULT_PAGE_INDEX
 }
 
 const SiteMenu = () => {
